@@ -40,6 +40,19 @@ function formatViolationSummary(summary = {}) {
   return entries.map(([type, count]) => `${type} (${count})`).join(', ');
 }
 
+function formatAnswerCell(answerRecord) {
+  if (!answerRecord) {
+    return '-';
+  }
+  if (typeof answerRecord === 'object') {
+    if (answerRecord.skipped) {
+      return answerRecord.timedOut ? 'SKIPPED (T)' : 'SKIPPED';
+    }
+    return answerRecord.selectedOption || '-';
+  }
+  return String(answerRecord || '-');
+}
+
 export default function PreviousAssessmentDetailPage() {
   const router = useRouter();
   const params = useParams();
@@ -86,17 +99,18 @@ export default function PreviousAssessmentDetailPage() {
     [students]
   );
   const topStudents = useMemo(() => students.slice(0, 8), [students]);
+  const violationChartHeight = useMemo(() => Math.max(280, students.length * 34), [students.length]);
   const violationChart = useMemo(() => ({
-    labels: topStudents.map((student) => student.name || student.studentId),
+    labels: students.map((student) => student.name || student.studentId),
     datasets: [
       {
         label: 'Violations',
-        data: topStudents.map((student) => student.violationCount || 0),
+        data: students.map((student) => student.violationCount || 0),
         backgroundColor: '#ff8a2a',
         borderRadius: 8
       }
     ]
-  }), [topStudents]);
+  }), [students]);
 
   const handleExport = async () => {
     if (!sessionId) {
@@ -247,11 +261,25 @@ export default function PreviousAssessmentDetailPage() {
                     <div className="table-shell p-3">
                       <div className="flex items-center justify-between gap-2">
                         <p className="font-semibold text-slate-900">Violation chart</p>
-                        <span className="badge-slate">{topStudents.length} students</span>
+                        <span className="badge-slate">{students.length} students</span>
                       </div>
-                      <div className="mt-3">
-                        {topStudents.length ? (
-                          <Bar data={violationChart} options={{ responsive: true, plugins: { legend: { display: false } } }} />
+                      <div className="mt-3 compact-scroll">
+                        {students.length ? (
+                          <div style={{ minWidth: '100%', height: `${violationChartHeight}px` }}>
+                            <Bar
+                              data={violationChart}
+                              options={{
+                                indexAxis: 'y',
+                                maintainAspectRatio: false,
+                                responsive: true,
+                                plugins: { legend: { display: false } },
+                                scales: {
+                                  x: { ticks: { precision: 0 } },
+                                  y: { ticks: { autoSkip: false } }
+                                }
+                              }}
+                            />
+                          </div>
                         ) : (
                           <p className="text-xs text-slate-500">No result data yet.</p>
                         )}
@@ -322,44 +350,54 @@ export default function PreviousAssessmentDetailPage() {
 
                   {tab === 'results' && (
                   <div className="mt-3">
-                    <div className="flex gap-2 overflow-x-auto pb-1">
-                      {students.map((student) => (
-                        <div key={student.studentId} className="min-w-[280px] max-w-[280px] table-shell p-3">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="truncate font-semibold text-slate-900">{student.name}</p>
-                              <p className="mt-1 text-compact text-slate-500">{student.phone || '-'}</p>
-                            </div>
-                            <span className="badge-blue">#{student.rank || '-'}</span>
-                          </div>
-                          <div className="mt-3 grid grid-cols-2 gap-2">
-                            <div className="stat-card">
-                              <p className="section-kicker">Score</p>
-                              <p className="mt-1 text-sm font-semibold text-slate-900">{student.score || 0}</p>
-                            </div>
-                            <div className="stat-card">
-                              <p className="section-kicker">Correct</p>
-                              <p className="mt-1 text-sm font-semibold text-slate-900">{student.correctCount || 0}/{student.totalQuestions || 0}</p>
-                            </div>
-                            <div className="stat-card">
-                              <p className="section-kicker">Accuracy</p>
-                              <p className="mt-1 text-sm font-semibold text-slate-900">{student.accuracy || 0}%</p>
-                            </div>
-                            <div className="stat-card">
-                              <p className="section-kicker">Violations</p>
-                              <p className="mt-1 text-sm font-semibold text-slate-900">{student.violationCount || 0}</p>
-                            </div>
-                          </div>
-                          <div className="mt-3 rounded-xl bg-slate-50 px-2.5 py-2 text-xs text-slate-600">
-                            <p className="section-kicker">Violation Types</p>
-                            <p className="mt-1">{formatViolationSummary(student.violationSummary)}</p>
-                            {student.attemptedFullscreenExit && (
-                              <p className="mt-1 font-semibold text-orange-700">Attempted fullscreen exit</p>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                      {!students.length && <p className="text-xs text-slate-500">No results.</p>}
+                    <div className="table-shell compact-scroll">
+                      <table className="min-w-[1180px] text-[11px]">
+                        <thead>
+                          <tr className="border-b border-[rgba(17,33,61,0.08)] text-left text-slate-500">
+                            <th className="px-2.5 py-2 font-medium">Rank</th>
+                            <th className="px-2.5 py-2 font-medium">Name</th>
+                            <th className="px-2.5 py-2 font-medium">Phone</th>
+                            <th className="px-2.5 py-2 font-medium">Status</th>
+                            <th className="px-2.5 py-2 font-medium">Score</th>
+                            <th className="px-2.5 py-2 font-medium">Correct</th>
+                            <th className="px-2.5 py-2 font-medium">Accuracy</th>
+                            <th className="px-2.5 py-2 font-medium">Violations</th>
+                            <th className="px-2.5 py-2 font-medium">Violation Types</th>
+                            {questions.map((question, index) => (
+                              <th key={question.id} className="px-2.5 py-2 font-medium">{`Q${index + 1}`}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {students.map((student) => (
+                            <tr key={student.studentId} className="border-b border-[rgba(17,33,61,0.06)] align-top text-slate-700">
+                              <td className="px-2.5 py-2 font-semibold text-slate-900">{student.rank || '-'}</td>
+                              <td className="px-2.5 py-2">
+                                <div className="single-line-ui max-w-[180px] font-semibold text-slate-900">{student.name}</div>
+                              </td>
+                              <td className="px-2.5 py-2 whitespace-nowrap">{student.phone || '-'}</td>
+                              <td className="px-2.5 py-2 whitespace-nowrap">{student.status || '-'}</td>
+                              <td className="px-2.5 py-2 whitespace-nowrap font-semibold text-slate-900">{student.score || 0}</td>
+                              <td className="px-2.5 py-2 whitespace-nowrap">{student.correctCount || 0}/{student.totalQuestions || 0}</td>
+                              <td className="px-2.5 py-2 whitespace-nowrap">{student.accuracy || 0}%</td>
+                              <td className="px-2.5 py-2 whitespace-nowrap">{student.violationCount || 0}</td>
+                              <td className="px-2.5 py-2">
+                                <div className="max-w-[220px]">{formatViolationSummary(student.violationSummary)}</div>
+                              </td>
+                              {questions.map((question) => (
+                                <td key={question.id} className="px-2.5 py-2 whitespace-nowrap">
+                                  {formatAnswerCell(student.answers?.[question.id])}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                          {!students.length && (
+                            <tr>
+                              <td className="px-3 py-4 text-xs text-slate-500" colSpan={9 + questions.length}>No results.</td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
                 )}

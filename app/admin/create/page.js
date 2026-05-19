@@ -311,7 +311,7 @@ export default function CreateAssessmentPage() {
 
   return (
     <AdminPageGuard>
-      <main className="page-shell surface-grid">
+      <main className="page-shell surface-grid create-compact">
         <div className="page-wrap">
           <AdminNav />
           <Stepper steps={steps} current={step} />
@@ -343,7 +343,9 @@ export default function CreateAssessmentPage() {
                 ) : (
                   <div className="rounded-[16px] border border-[rgba(255,138,42,0.16)] bg-[rgba(255,138,42,0.08)] p-3">
                     <p className="section-kicker">Generated Password</p>
-                    <p className="mt-2 break-all text-lg font-semibold tracking-[0.14em] text-slate-900">{session.password}</p>
+                    <div className="compact-scroll">
+                      <p className="mt-2 whitespace-nowrap text-sm font-semibold tracking-[0.14em] text-slate-900">{session.password}</p>
+                    </div>
                     <button className="btn-accent mt-2" onClick={handleCopyPassword}>Copy Password</button>
                   </div>
                 )}
@@ -382,7 +384,7 @@ export default function CreateAssessmentPage() {
               <div className="card-strong fade-rise">
                 <div className="space-y-3">
                   <div className="badge-orange">Step 1</div>
-                  <h1 className="hero-title text-[clamp(1.2rem,2vw,1.7rem)]">Start with the session shell.</h1>
+                  <h1 className="hero-title">Start with the session shell.</h1>
                   <p className="hero-subtitle">
                     Create the session first. Only after the password is generated will question upload, question design, and timing controls unlock.
                   </p>
@@ -397,7 +399,7 @@ export default function CreateAssessmentPage() {
                     <div>
                       <div className="badge-blue">Step 2</div>
                       <h2 className="section-title mt-2">Question Canvas</h2>
-                      <p className="mt-2 text-sm text-slate-600">
+                      <p className="mt-2 text-compact text-slate-600">
                         Switch between upload, manual builder, preview, and bulk edit without showing every section at once.
                       </p>
                     </div>
@@ -535,7 +537,7 @@ export default function CreateAssessmentPage() {
                 <div className="card-strong fade-rise">
                   <div className="badge-orange">Step 3</div>
                 <h2 className="section-title mt-2">Timing and behavior settings</h2>
-                <p className="mt-2 text-sm text-slate-600">All timing is controlled here. Set one default value, then override only the questions that need different timing.</p>
+                <p className="mt-2 text-compact text-slate-600">All timing is controlled here. Set one default value, then override only the questions that need different timing.</p>
 
                 <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-3">
                   <div className="stat-card">
@@ -658,7 +660,7 @@ export default function CreateAssessmentPage() {
                     <div>
                       <div className="badge-blue">{step === 3 ? 'Step 4' : 'Step 5'}</div>
                       <h2 className="section-title mt-2">{step === 3 ? 'Preview and open the waiting room' : 'Launch the live exam'}</h2>
-                      <p className="mt-2 text-sm text-slate-600">Keep launch controls visible while preview details stay collapsible.</p>
+                      <p className="mt-2 text-compact text-slate-600">Keep launch controls visible while preview details stay collapsible.</p>
                     </div>
                     <button className="btn-outline" onClick={() => setPreviewOpen((open) => !open)}>
                       {previewOpen ? 'Hide Preview' : 'Preview Assessment'}

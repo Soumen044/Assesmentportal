@@ -62,6 +62,9 @@ select {
   font-size: clamp(1.45rem, 2.9vw, 2.6rem);
   line-height: 1.05;
   @apply font-semibold tracking-tight;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hero-subtitle {
@@ -109,6 +112,7 @@ select {
   @apply inline-flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1.5 font-semibold transition duration-200 ease-out disabled:cursor-not-allowed disabled:opacity-60;
   font-size: 10.5px;
   line-height: 1.1;
+  white-space: nowrap;
 }
 
 .btn-primary {
@@ -153,6 +157,9 @@ select.input:focus {
 
 .label {
   @apply mb-1 block text-xs font-semibold uppercase tracking-[0.1em] text-slate-500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .badge {
@@ -160,6 +167,7 @@ select.input:focus {
   font-size: 10px;
   letter-spacing: 0.12em;
   line-height: 1;
+  white-space: nowrap;
 }
 
 .badge-blue {
@@ -189,6 +197,9 @@ select.input:focus {
   font-size: clamp(1rem, 1.8vw, 1.15rem);
   line-height: 1.15;
   @apply font-semibold tracking-tight;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .section-kicker {
@@ -196,6 +207,9 @@ select.input:focus {
   font-size: 10px;
   letter-spacing: 0.16em;
   line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .fade-rise {
@@ -223,6 +237,7 @@ select.input:focus {
   color: #475569;
   font-size: 11px;
   line-height: 1.1;
+  white-space: nowrap;
 }
 
 .tab-chip-active {
@@ -259,7 +274,35 @@ select.input:focus {
 .value-fit {
   font-size: clamp(0.8rem, 1.6vw, 1rem);
   line-height: 1.15;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.single-line-ui {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.create-compact .hero-title {
+  font-size: clamp(1.08rem, 1.75vw, 1.35rem);
+}
+
+.create-compact .section-title {
+  font-size: clamp(0.9rem, 1.25vw, 0.98rem);
+}
+
+.create-compact .hero-subtitle,
+.create-compact .text-sm,
+.create-compact .text-xs,
+.create-compact .text-compact {
+  font-size: clamp(0.66rem, 0.95vw, 0.76rem);
+  line-height: 1.3;
+}
+
+.create-compact .input {
+  font-size: 12px;
 }
 
 .app-compact-grid {

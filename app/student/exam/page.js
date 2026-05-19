@@ -9,6 +9,8 @@ import MathText from '../../../components/MathText';
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || '';
 const SKIPPED_TOKEN = '__SKIPPED__';
 const FULLSCREEN_RECOVERY_SECONDS = 8;
+const TAB_SWITCH_BLUR_GRACE_MS = 900;
+const FULLSCREEN_REQUEST_GRACE_MS = 1400;
 const VIOLATION_RULES = {
   'tab-switch': { cooldownMs: 4000, bucket: 'focus-loss' },
   'browser-blur': { cooldownMs: 4000, bucket: 'focus-loss' },
@@ -177,11 +179,14 @@ export default function ExamPage() {
   const [state, dispatch] = useReducer(reducer, initialState);
   const warningTimerRef = useRef(null);
   const fullscreenModalTimerRef = useRef(null);
+  const blurTimerRef = useRef(null);
   const safeExitRef = useRef(false);
   const submittingRef = useRef(false);
   const fullscreenViolationLoggedRef = useRef(false);
   const touchTrackerRef = useRef({ lastTapAt: 0 });
   const violationTrackerRef = useRef({});
+  const lastVisibilityHiddenAtRef = useRef(0);
+  const lastFullscreenRequestAtRef = useRef(0);
   const queueRef = useRef([]);
   const flushingRef = useRef(false);
 
@@ -449,11 +454,29 @@ export default function ExamPage() {
   useEffect(() => {
     const handleVisibility = () => {
       if (document.visibilityState === 'hidden') {
+        lastVisibilityHiddenAtRef.current = Date.now();
         reportViolation('tab-switch', 'Do not change tabs. This has been marked as a violation.');
       }
     };
 
-    const handleBlur = () => reportViolation('browser-blur', 'The browser lost focus. This has been marked as a violation.');
+    const handleBlur = () => {
+      if (blurTimerRef.current) {
+        window.clearTimeout(blurTimerRef.current);
+      }
+      blurTimerRef.current = window.setTimeout(() => {
+        const now = Date.now();
+        if (document.visibilityState === 'hidden') {
+          return;
+        }
+        if ((now - lastVisibilityHiddenAtRef.current) < TAB_SWITCH_BLUR_GRACE_MS) {
+          return;
+        }
+        if ((now - lastFullscreenRequestAtRef.current) < FULLSCREEN_REQUEST_GRACE_MS) {
+          return;
+        }
+        reportViolation('browser-blur', 'The browser lost focus. This has been marked as a violation.');
+      }, 180);
+    };
 
     const handleBeforeUnload = (event) => {
       if (safeExitRef.current || submittingRef.current) {
@@ -512,6 +535,9 @@ export default function ExamPage() {
     window.addEventListener('popstate', handlePopState);
 
     return () => {
+      if (blurTimerRef.current) {
+        window.clearTimeout(blurTimerRef.current);
+      }
       document.removeEventListener('visibilitychange', handleVisibility);
       document.removeEventListener('contextmenu', handleContextMenu);
       document.removeEventListener('dblclick', handleDoubleClick);
@@ -552,6 +578,7 @@ export default function ExamPage() {
   const requestFullscreenRecovery = async () => {
     try {
       if (document.documentElement.requestFullscreen) {
+        lastFullscreenRequestAtRef.current = Date.now();
         await document.documentElement.requestFullscreen();
       }
     } catch (err) {
@@ -697,7 +724,7 @@ export default function ExamPage() {
               {Object.entries(currentQuestion.options).map(([key, value]) => (
                 <button
                   key={key}
-                  className={`min-h-[72px] rounded-[14px] border px-3 py-2 text-left text-[clamp(0.76rem,1.8vw,0.85rem)] leading-4 transition ${
+                  className={`min-h-[68px] rounded-[14px] border px-2 py-1.5 text-left text-[clamp(0.74rem,1.7vw,0.82rem)] leading-4 transition ${
                     currentAnswer.selectedOption === key
                       ? 'border-[rgba(29,114,255,0.28)] bg-[rgba(29,114,255,0.12)] text-blue-900'
                       : 'border-[rgba(17,33,61,0.08)] bg-white/80 text-slate-700 hover:border-[rgba(255,138,42,0.24)] hover:bg-[rgba(255,138,42,0.08)]'
