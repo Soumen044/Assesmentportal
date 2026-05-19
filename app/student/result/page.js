@@ -12,7 +12,7 @@ function formatReviewStatus(item) {
   if (item.status === 'answered') {
     return item.selectedAnswer || 'Answered';
   }
-  return 'Not answered';
+  return 'Skipped';
 }
 
 export default function StudentResultPage() {

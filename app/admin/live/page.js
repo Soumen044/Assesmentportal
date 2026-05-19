@@ -40,7 +40,6 @@ export default function LivePage() {
   const [message, setMessage] = useState('');
   const [launching, setLaunching] = useState(false);
   const [stopping, setStopping] = useState(false);
-  const [exportingPdf, setExportingPdf] = useState(false);
   const [tab, setTab] = useState('rosters');
 
   useEffect(() => {
@@ -164,31 +163,6 @@ export default function LivePage() {
     }
   };
 
-  const handleExportPdf = async () => {
-    if (!selectedSession) {
-      return;
-    }
-    setExportingPdf(true);
-    setMessage('');
-    try {
-      const response = await api.get(`/api/admin/export-pdf/${selectedSession.sessionId}`, {
-        responseType: 'blob'
-      });
-      const blobUrl = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = `${selectedSession.sessionId}-results.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(blobUrl);
-    } catch (err) {
-      setMessage(err.response?.data?.error || 'Unable to export PDF');
-    } finally {
-      setExportingPdf(false);
-    }
-  };
-
   return (
     <AdminPageGuard>
       <main className="page-shell surface-grid">
@@ -295,9 +269,6 @@ export default function LivePage() {
                         {launching ? 'Launching...' : 'Make Assessment Live'}
                       </button>
                     )}
-                    <button className="btn-outline" onClick={handleExportPdf} disabled={exportingPdf}>
-                      {exportingPdf ? 'Exporting PDF...' : 'Export PDF'}
-                    </button>
                     <button className="btn-accent" onClick={handleStopSession} disabled={stopping}>
                       {stopping ? 'Stopping...' : 'Stop Session'}
                     </button>

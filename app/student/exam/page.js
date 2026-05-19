@@ -8,7 +8,6 @@ import MathText from '../../../components/MathText';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || '';
 const SKIPPED_TOKEN = '__SKIPPED__';
-const FULLSCREEN_RECOVERY_SECONDS = 8;
 const TAB_SWITCH_BLUR_GRACE_MS = 900;
 const FULLSCREEN_REQUEST_GRACE_MS = 1400;
 const VIOLATION_RULES = {
@@ -117,13 +116,8 @@ function reducer(state, action) {
     case 'SET_MODAL':
       return {
         ...state,
-        fullscreenModalOpen: action.open,
-        fullscreenCountdown: action.open ? FULLSCREEN_RECOVERY_SECONDS : state.fullscreenCountdown
+        fullscreenModalOpen: action.open
       };
-    case 'SET_FULLSCREEN_COUNTDOWN':
-      return { ...state, fullscreenCountdown: action.value };
-    case 'TICK_FULLSCREEN_COUNTDOWN':
-      return { ...state, fullscreenCountdown: Math.max(0, state.fullscreenCountdown - 1) };
     case 'TICK': {
       const nextQuestionRemaining = { ...state.questionRemaining };
       const currentQuestion = state.questions[state.currentIndex];
@@ -170,7 +164,6 @@ const initialState = {
   violationCount: 0,
   violationThreshold: 3,
   fullscreenModalOpen: false,
-  fullscreenCountdown: FULLSCREEN_RECOVERY_SECONDS,
   message: ''
 };
 
@@ -178,7 +171,6 @@ export default function ExamPage() {
   const router = useRouter();
   const [state, dispatch] = useReducer(reducer, initialState);
   const warningTimerRef = useRef(null);
-  const fullscreenModalTimerRef = useRef(null);
   const blurTimerRef = useRef(null);
   const safeExitRef = useRef(false);
   const submittingRef = useRef(false);
@@ -187,6 +179,7 @@ export default function ExamPage() {
   const violationTrackerRef = useRef({});
   const lastVisibilityHiddenAtRef = useRef(0);
   const lastFullscreenRequestAtRef = useRef(0);
+  const timerNoticeRef = useRef({ totalWarned: false, questions: {} });
   const queueRef = useRef([]);
   const flushingRef = useRef(false);
 
@@ -296,19 +289,10 @@ export default function ExamPage() {
       });
       const nextCount = Number(response.data?.violationCount || state.violationCount + 1);
       dispatch({ type: 'SET_VIOLATIONS', count: nextCount });
-      if (nextCount >= state.violationThreshold && !submittingRef.current) {
-        await api.post('/api/students/auto-submit', {
-          sessionId: state.sessionId,
-          studentId: state.studentId,
-          reason: 'violation-threshold'
-        });
-        localStorage.setItem('studentSubmitReason', 'violation-threshold');
-        navigateToResult();
-      }
     });
-  }, [enqueue, navigateToResult, pushWarning, shouldReportViolation, state.sessionId, state.studentId, state.violationCount, state.violationThreshold]);
+  }, [enqueue, pushWarning, shouldReportViolation, state.sessionId, state.studentId, state.violationCount]);
 
-  const handleAutoSubmit = useCallback(async (reason) => {
+  const handleSubmitExam = useCallback(async (reason) => {
     if (submittingRef.current) {
       return;
     }
@@ -316,7 +300,7 @@ export default function ExamPage() {
     dispatch({ type: 'SET_STATUS', status: 'submitting' });
     try {
       await flushQueue();
-      await api.post('/api/students/auto-submit', { sessionId: state.sessionId, studentId: state.studentId, reason });
+      await api.post('/api/students/submit', { sessionId: state.sessionId, studentId: state.studentId, reason });
     } catch (err) {
       // ignore forced submit failures
     }
@@ -378,7 +362,10 @@ export default function ExamPage() {
       return;
     }
     if (state.settings.enableTotalTimer && Number(state.totalRemaining || 0) <= 0) {
-      handleAutoSubmit('timeout-total');
+      if (!timerNoticeRef.current.totalWarned) {
+        timerNoticeRef.current.totalWarned = true;
+        pushWarning('Assessment timer reached zero. Continue manually and submit when finished.');
+      }
       return;
     }
     if (!state.settings.enableQuestionTimer) {
@@ -387,29 +374,11 @@ export default function ExamPage() {
     if (Number(state.questionRemaining[currentQuestion.id] || 0) > 0) {
       return;
     }
-
-    const timedOutAnswer = currentAnswer.selectedOption
-      ? { ...currentAnswer, timedOut: true, touchedAt: Date.now() }
-      : { selectedOption: '', skipped: true, timedOut: true, touchedAt: Date.now() };
-
-    const nextAnswers = {
-      ...state.answers,
-      [currentQuestion.id]: timedOutAnswer
-    };
-
-    dispatch({ type: 'SET_ANSWER_RECORD', questionId: currentQuestion.id, answerRecord: timedOutAnswer });
-    enqueue(() => submitRuntimeAnswer(currentQuestion.id, timedOutAnswer, Math.min(state.currentIndex + 1, questions.length - 1)));
-
-    if (state.currentIndex < questions.length - 1) {
-      pushWarning(currentAnswer.selectedOption ? 'Question time finished. Your selected answer was kept and the exam moved forward.' : 'Current question timed out and was marked as skipped.');
-      dispatch({ type: 'ADVANCE' });
-      persistRuntime({ ...state, answers: nextAnswers, currentIndex: state.currentIndex + 1 });
-      return;
+    if (!timerNoticeRef.current.questions[currentQuestion.id]) {
+      timerNoticeRef.current.questions[currentQuestion.id] = true;
+      pushWarning('Question timer reached zero. Answer or skip manually to continue.');
     }
-
-    persistRuntime({ ...state, answers: nextAnswers });
-    handleAutoSubmit(currentAnswer.selectedOption ? 'timeout-final-answered' : 'timeout-final-skipped');
-  }, [currentAnswer, currentQuestion, enqueue, handleAutoSubmit, persistRuntime, pushWarning, questions.length, state, submitRuntimeAnswer]);
+  }, [currentQuestion, pushWarning, state]);
 
   useEffect(() => {
     if (!state.ready || !state.sessionId || !state.studentId) {
@@ -510,7 +479,7 @@ export default function ExamPage() {
       if (!document.fullscreenElement && !safeExitRef.current && !submittingRef.current) {
         if (!fullscreenViolationLoggedRef.current) {
           fullscreenViolationLoggedRef.current = true;
-          reportViolation('fullscreen-exit-attempt', 'Fullscreen exit attempted. Return immediately or the exam will be auto-submitted.');
+          reportViolation('fullscreen-exit-attempt', 'Fullscreen exit attempted. This has been recorded as a violation.');
         }
         dispatch({ type: 'SET_MODAL', open: true });
       } else if (document.fullscreenElement) {
@@ -548,32 +517,6 @@ export default function ExamPage() {
       window.removeEventListener('popstate', handlePopState);
     };
   }, [reportViolation, state.sessionId, state.studentId]);
-
-  useEffect(() => {
-    if (!state.fullscreenModalOpen) {
-      if (fullscreenModalTimerRef.current) {
-        window.clearInterval(fullscreenModalTimerRef.current);
-      }
-      dispatch({ type: 'SET_FULLSCREEN_COUNTDOWN', value: FULLSCREEN_RECOVERY_SECONDS });
-      return undefined;
-    }
-
-    fullscreenModalTimerRef.current = window.setInterval(() => {
-      dispatch({ type: 'TICK_FULLSCREEN_COUNTDOWN' });
-    }, 1000);
-
-    return () => {
-      if (fullscreenModalTimerRef.current) {
-        window.clearInterval(fullscreenModalTimerRef.current);
-      }
-    };
-  }, [state.fullscreenModalOpen]);
-
-  useEffect(() => {
-    if (state.fullscreenModalOpen && state.fullscreenCountdown <= 0) {
-      handleAutoSubmit('fullscreen-exit');
-    }
-  }, [handleAutoSubmit, state.fullscreenCountdown, state.fullscreenModalOpen]);
 
   const requestFullscreenRecovery = async () => {
     try {
@@ -642,7 +585,7 @@ export default function ExamPage() {
     }
     await syncCurrentAnswer(state.currentIndex);
     await flushQueue();
-    await handleAutoSubmit(currentAnswer.skipped ? 'manual-skipped' : 'manual');
+    await handleSubmitExam(currentAnswer.skipped ? 'manual-skipped' : 'manual');
   };
 
   const buttonTimerText = useMemo(() => {
@@ -659,6 +602,16 @@ export default function ExamPage() {
     }
     return 'No timer';
   }, [currentQuestionTime, state.settings.enableQuestionTimer, state.settings.enableTotalTimer, state.totalRemaining]);
+
+  const navigationAction = state.currentIndex < questions.length - 1 ? (
+    <button className="btn-primary" onClick={handleNext} disabled={!canAdvance}>
+      {(currentAnswer.skipped ? 'Skip and Next' : 'Save and Next')} | {buttonTimerText}
+    </button>
+  ) : (
+    <button className={canAdvance ? 'btn-primary' : 'btn-outline'} onClick={handleManualSubmit} disabled={!canAdvance}>
+      {(currentAnswer.skipped ? 'Submit with Skip' : 'Submit Exam')} | {buttonTimerText}
+    </button>
+  );
 
   if (!state.ready || !currentQuestion) {
     return (
@@ -678,13 +631,12 @@ export default function ExamPage() {
                 <div className="badge-orange">Fullscreen Warning</div>
                 <h2 className="section-title mt-3 text-xl">You exited fullscreen.</h2>
                 <p className="mt-2 text-xs text-slate-600">
-                  This has been marked as a violation. If you do not return to fullscreen within {state.fullscreenCountdown} seconds,
-                  your exam will be auto-submitted.
+                  This has been marked as a violation. You can return to fullscreen or continue the exam without forced submission.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button className="btn-primary" onClick={requestFullscreenRecovery}>Return to Fullscreen</button>
-                  <button className="btn-accent" onClick={() => handleAutoSubmit('fullscreen-exit-confirmed')}>
-                    Submit Now
+                  <button className="btn-outline" onClick={() => dispatch({ type: 'SET_MODAL', open: false })}>
+                    Continue Exam
                   </button>
                 </div>
               </div>
@@ -700,9 +652,11 @@ export default function ExamPage() {
                   Violations recorded: <span className="font-semibold text-slate-900">{state.violationCount}</span>
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {state.settings.enableQuestionTimer && <Timer label="Question" value={formatClock(currentQuestionTime)} />}
                 {state.settings.enableTotalTimer && <Timer label="Assessment" value={formatClock(state.totalRemaining)} />}
+                <button className="btn-outline" onClick={handlePrev} disabled={state.currentIndex === 0}>Previous</button>
+                {navigationAction}
               </div>
             </div>
           </div>
@@ -745,18 +699,6 @@ export default function ExamPage() {
           <div className="space-y-2">
             <div className="rounded-xl border border-[rgba(29,114,255,0.12)] bg-[rgba(29,114,255,0.06)] px-3 py-2 text-xs font-medium text-slate-700">
               Active timer: {buttonTimerText}
-            </div>
-            <div className="card priority-actions flex flex-wrap items-center justify-between gap-2 bg-white/95">
-              <button className="btn-outline" onClick={handlePrev} disabled={state.currentIndex === 0}>Previous</button>
-              {state.currentIndex < questions.length - 1 ? (
-                <button className="btn-primary" onClick={handleNext} disabled={!canAdvance}>
-                  {(currentAnswer.skipped ? 'Skip and Next' : 'Save and Next')} | {buttonTimerText}
-                </button>
-              ) : (
-                <button className={canAdvance ? 'btn-primary' : 'btn-outline'} onClick={handleManualSubmit} disabled={!canAdvance}>
-                  {(currentAnswer.skipped ? 'Submit with Skip' : 'Submit Exam')} | {buttonTimerText}
-                </button>
-              )}
             </div>
           </div>
 

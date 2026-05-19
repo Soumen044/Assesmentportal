@@ -42,15 +42,15 @@ function formatViolationSummary(summary = {}) {
 
 function formatAnswerCell(answerRecord) {
   if (!answerRecord) {
-    return '-';
+    return 'SKIPPED';
   }
   if (typeof answerRecord === 'object') {
     if (answerRecord.skipped) {
       return answerRecord.timedOut ? 'SKIPPED (T)' : 'SKIPPED';
     }
-    return answerRecord.selectedOption || '-';
+    return answerRecord.selectedOption || 'SKIPPED';
   }
-  return String(answerRecord || '-');
+  return String(answerRecord || 'SKIPPED');
 }
 
 export default function PreviousAssessmentDetailPage() {
@@ -350,8 +350,8 @@ export default function PreviousAssessmentDetailPage() {
 
                   {tab === 'results' && (
                   <div className="mt-3">
-                    <div className="table-shell compact-scroll">
-                      <table className="min-w-[1180px] text-[11px]">
+                    <div className="table-shell max-h-[70vh] overflow-auto">
+                      <table className="min-w-max text-[11px]">
                         <thead>
                           <tr className="border-b border-[rgba(17,33,61,0.08)] text-left text-slate-500">
                             <th className="px-2.5 py-2 font-medium">Rank</th>
@@ -372,18 +372,14 @@ export default function PreviousAssessmentDetailPage() {
                           {students.map((student) => (
                             <tr key={student.studentId} className="border-b border-[rgba(17,33,61,0.06)] align-top text-slate-700">
                               <td className="px-2.5 py-2 font-semibold text-slate-900">{student.rank || '-'}</td>
-                              <td className="px-2.5 py-2">
-                                <div className="single-line-ui max-w-[180px] font-semibold text-slate-900">{student.name}</div>
-                              </td>
+                              <td className="px-2.5 py-2 whitespace-nowrap font-semibold text-slate-900">{student.name}</td>
                               <td className="px-2.5 py-2 whitespace-nowrap">{student.phone || '-'}</td>
                               <td className="px-2.5 py-2 whitespace-nowrap">{student.status || '-'}</td>
                               <td className="px-2.5 py-2 whitespace-nowrap font-semibold text-slate-900">{student.score || 0}</td>
                               <td className="px-2.5 py-2 whitespace-nowrap">{student.correctCount || 0}/{student.totalQuestions || 0}</td>
                               <td className="px-2.5 py-2 whitespace-nowrap">{student.accuracy || 0}%</td>
                               <td className="px-2.5 py-2 whitespace-nowrap">{student.violationCount || 0}</td>
-                              <td className="px-2.5 py-2">
-                                <div className="max-w-[220px]">{formatViolationSummary(student.violationSummary)}</div>
-                              </td>
+                              <td className="px-2.5 py-2 whitespace-nowrap">{formatViolationSummary(student.violationSummary)}</td>
                               {questions.map((question) => (
                                 <td key={question.id} className="px-2.5 py-2 whitespace-nowrap">
                                   {formatAnswerCell(student.answers?.[question.id])}
