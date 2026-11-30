@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '../../lib/api';
 
@@ -26,6 +26,15 @@ export default function StudentPage() {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(true);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('code') || params.get('sessionId') || '';
+    if (code) {
+      setForm((prev) => ({ ...prev, sessionId: code.trim() }));
+    }
+  }, []);
 
   const handleChange = (field) => (event) => {
     const rawValue = event.target.value;
@@ -135,8 +144,8 @@ export default function StudentPage() {
                     <input className="input" value={form.phone} onChange={handleChange('phone')} inputMode="numeric" maxLength={10} placeholder="10 digits" />
                   </div>
                   <div>
-                    <label className="label">Session ID</label>
-                    <input className="input" value={form.sessionId} onChange={handleChange('sessionId')} />
+                    <label className="label">Session ID or 6-Char Code</label>
+                    <input className="input" value={form.sessionId} onChange={handleChange('sessionId')} placeholder="e.g. A7K9P2" />
                   </div>
                 </div>
                 {message && <p className="text-xs text-red-600">{message}</p>}

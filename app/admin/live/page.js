@@ -2,10 +2,12 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { onValue, ref } from 'firebase/database';
 import AdminNav from '../../../components/AdminNav';
 import AdminPageGuard from '../../../components/AdminPageGuard';
 import LiveStudentList from '../../../components/LiveStudentList';
 import api from '../../../lib/api';
+import { rtdb } from '../../../lib/firebaseClient';
 
 function formatViolationSummary(summary = {}) {
   const entries = Object.entries(summary);
@@ -41,6 +43,8 @@ export default function LivePage() {
   const [launching, setLaunching] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [tab, setTab] = useState('rosters');
+  const [rtdbLive, setRtdbLive] = useState({});
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -102,15 +106,46 @@ export default function LivePage() {
     };
 
     loadLiveSession();
-    const intervalId = window.setInterval(loadLiveSession, 2500);
+    const intervalId = window.setInterval(loadLiveSession, 8000);
+
+    const liveRef = ref(rtdb, `liveSessions/${sessionId}`);
+    const unsubscribeRtdb = onValue(liveRef, (snapshot) => {
+      if (!active) return;
+      setRtdbLive(snapshot.exists() ? snapshot.val() || {} : {});
+    });
 
     return () => {
       active = false;
       window.clearInterval(intervalId);
+      unsubscribeRtdb();
     };
   }, [sessionId]);
 
+  const mergedWaitingRoster = useMemo(() => waitingRoster.map((s) => ({
+    ...s,
+    ...(rtdbLive[s.studentId] || {}),
+    studentId: s.studentId
+  })).filter((s) => (s.status || 'waiting') === 'waiting'), [waitingRoster, rtdbLive]);
+
+  const mergedLiveRoster = useMemo(() => liveRoster.map((s) => ({
+    ...s,
+    ...(rtdbLive[s.studentId] || {}),
+    studentId: s.studentId
+  })), [liveRoster, rtdbLive]);
+
   const selectedSession = sessions.find((item) => item.sessionId === sessionId);
+  const joinCode = sessionMeta?.shortCode || selectedSession?.shortCode || sessionId;
+  const joinUrl = typeof window !== 'undefined' && joinCode
+    ? `${window.location.origin}/student?code=${encodeURIComponent(joinCode)}`
+    : '';
+
+  const handleCopyJoinLink = async () => {
+    if (!joinUrl || !navigator.clipboard) return;
+    await navigator.clipboard.writeText(joinUrl);
+    setCopiedLink(true);
+    window.setTimeout(() => setCopiedLink(false), 2000);
+  };
+
   const activeStudentCount = liveRoster.length;
   const waitingStudentCount = waitingRoster.length;
   const joinedStudentCount = waitingStudentCount + activeStudentCount;
@@ -263,15 +298,38 @@ export default function LivePage() {
                       <p className="mt-2 text-sm font-semibold">{joinedStudentCount}</p>
                     </div>
                   </div>
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {(sessionMeta?.status || selectedSession.status) === 'waiting_room' && (
-                      <button className="btn-primary" onClick={handleLaunchSession} disabled={launching}>
-                        {launching ? 'Launching...' : 'Make Assessment Live'}
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[rgba(29,114,255,0.14)] bg-white/80 p-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                      {joinUrl && (
+                        <img
+                          src={`https://api.qrserver.com/v1/create-qr-code/?size=84x84&data=${encodeURIComponent(joinUrl)}`}
+                          alt="Join QR"
+                          className="h-20 w-20 rounded-xl border border-slate-200 bg-white p-1"
+                        />
+                      )}
+                      <div className="space-y-1">
+                        <p className="section-kicker">Instant Student Join</p>
+                        <p className="text-sm font-bold tracking-[0.12em] text-blue-700">
+                          Code: {joinCode}
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          Password: <span className="font-semibold text-slate-900">{selectedSession.password}</span>
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button className="btn-outline" onClick={handleCopyJoinLink}>
+                        {copiedLink ? 'Copied Link!' : 'Copy Join Link'}
                       </button>
-                    )}
-                    <button className="btn-accent" onClick={handleStopSession} disabled={stopping}>
-                      {stopping ? 'Stopping...' : 'Stop Session'}
-                    </button>
+                      {(sessionMeta?.status || selectedSession.status) === 'waiting_room' && (
+                        <button className="btn-primary" onClick={handleLaunchSession} disabled={launching}>
+                          {launching ? 'Launching...' : 'Make Assessment Live'}
+                        </button>
+                      )}
+                      <button className="btn-accent" onClick={handleStopSession} disabled={stopping}>
+                        {stopping ? 'Stopping...' : 'Stop Session'}
+                      </button>
+                    </div>
                   </div>
                   {(sessionMeta?.status || selectedSession.status) === 'waiting_room' && (
                     <div className="mt-3 rounded-[16px] border border-[rgba(255,138,42,0.16)] bg-[rgba(255,138,42,0.08)] px-3 py-2 text-xs text-slate-700">
@@ -287,6 +345,7 @@ export default function LivePage() {
                 {[
                   ['overview', 'Overview'],
                   ['rosters', 'Rosters'],
+                  ['matrix', `Live Matrix (${mergedLiveRoster.length})`],
                   ['leaderboard', `Leaderboard (${leaderboard.length})`]
                 ].map(([key, label]) => (
                   <button key={key} className={`tab-chip ${tab === key ? 'tab-chip-active' : ''}`} onClick={() => setTab(key)}>
@@ -316,7 +375,51 @@ export default function LivePage() {
                 </div>
               )}
 
-              {tab === 'rosters' && (
+              {tab === 'matrix' && (
+              <div className="mt-4">
+                <div className="table-shell compact-scroll">
+                  <table className="min-w-full text-xs">
+                    <thead>
+                      <tr className="border-b border-[rgba(17,33,61,0.08)] text-left text-slate-500">
+                        <th className="px-3 py-2 font-medium">Candidate</th>
+                        <th className="px-3 py-2 font-medium">Status</th>
+                        <th className="px-3 py-2 font-medium">Current Q</th>
+                        <th className="px-3 py-2 font-medium">Answered</th>
+                        <th className="px-3 py-2 font-medium">Violations</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {mergedLiveRoster.map((student) => {
+                        const ansCount = Object.keys(student.answers || {}).length;
+                        const vCount = (student.violations || []).length;
+                        return (
+                          <tr key={student.studentId} className="border-b border-[rgba(17,33,61,0.06)]">
+                            <td className="px-3 py-2 font-semibold text-slate-900">{student.name}</td>
+                            <td className="px-3 py-2">
+                              <span className={student.status === 'started' ? 'badge-blue' : 'badge-slate'}>
+                                {student.status}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 font-semibold">Q{(student.currentQuestion ?? 0) + 1}</td>
+                            <td className="px-3 py-2">{ansCount} / {selectedSession?.questionCount || '-'}</td>
+                            <td className="px-3 py-2">
+                              <span className={vCount > 0 ? 'badge-orange' : 'badge-slate'}>{vCount}</span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {!mergedLiveRoster.length && (
+                        <tr>
+                          <td colSpan={5} className="px-3 py-4 text-slate-500">No live candidates in progress.</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {tab === 'rosters' && (
                 <div className="mt-4 compact-stack">
                   <div>
                     <div className="mb-3 flex items-center justify-between">

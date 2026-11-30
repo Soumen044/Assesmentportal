@@ -61,6 +61,7 @@ export default function PreviousAssessmentDetailPage() {
   const [assessment, setAssessment] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [students, setStudents] = useState([]);
+  const [itemAnalysis, setItemAnalysis] = useState([]);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('summary');
@@ -80,6 +81,7 @@ export default function PreviousAssessmentDetailPage() {
         setAssessment(response.data.assessment || null);
         setQuestions(response.data.questions || []);
         setStudents(response.data.students || []);
+        setItemAnalysis(response.data.itemAnalysis || []);
       } catch (err) {
         setMessage(err.response?.data?.error || 'Unable to load assessment overview.');
       } finally {
@@ -133,6 +135,24 @@ export default function PreviousAssessmentDetailPage() {
       setMessage(err.response?.data?.error || 'Export failed.');
     } finally {
       setDownloadingId('');
+    }
+  };
+
+  const handleDownloadCertificate = async (studentId, studentName) => {
+    try {
+      const response = await api.get(`/api/admin/certificate/${sessionId}/${studentId}`, {
+        responseType: 'blob'
+      });
+      const blobUrl = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = `${studentName || studentId}-certificate.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      setMessage(err.response?.data?.error || 'Certificate download failed.');
     }
   };
 
@@ -216,6 +236,7 @@ export default function PreviousAssessmentDetailPage() {
               <div className="panel-tabs">
                 {[
                   ['summary', 'Summary'],
+                  ['analysis', `Item Analysis (${itemAnalysis.length})`],
                   ['questions', `Questions (${questions.length})`],
                   ['results', `Results (${students.length})`]
                 ].map(([key, label]) => (
@@ -313,6 +334,36 @@ export default function PreviousAssessmentDetailPage() {
                     </div>
                   </div>
                 )}
+
+                  {tab === 'analysis' && (
+                    <div className="mt-3 space-y-2">
+                      {itemAnalysis.map((item) => (
+                        <div key={item.questionId} className="table-shell p-3">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-semibold text-slate-900">
+                                Q{item.index}. <MathText text={item.question} />
+                              </p>
+                              <p className="mt-1 text-[11px] text-slate-500">
+                                Correct: <span className="font-semibold text-blue-700">{item.correctAnswer}</span> • Accuracy: <span className="font-semibold text-slate-900">{item.accuracy}%</span> ({item.correctCount}/{item.attempts}) • Skipped: {item.skippedCount}
+                              </p>
+                            </div>
+                            <span className={item.difficulty === 'Easy' ? 'badge-blue' : item.difficulty === 'Medium' ? 'badge-slate' : 'badge-orange'}>
+                              {item.difficulty}
+                            </span>
+                          </div>
+                          <div className="mt-2 grid grid-cols-4 gap-1.5 text-[11px]">
+                            {['A', 'B', 'C', 'D'].map((opt) => (
+                              <div key={opt} className={`rounded-lg border px-2 py-1 ${opt === item.correctAnswer ? 'border-blue-300 bg-blue-50/70 font-semibold text-blue-900' : 'border-slate-200 bg-white/70 text-slate-600'}`}>
+                                {opt}: {item.optionDistribution?.[opt] ?? 0}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                      {!itemAnalysis.length && <div className="table-shell p-3 text-xs text-slate-500">No item analysis available.</div>}
+                    </div>
+                  )}
 
                   {tab === 'questions' && (
                   <div className="mt-3">

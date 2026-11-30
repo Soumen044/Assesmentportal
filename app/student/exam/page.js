@@ -502,6 +502,8 @@ export default function ExamPage() {
     window.addEventListener('blur', handleBlur);
     window.addEventListener('beforeunload', handleBeforeUnload);
     window.addEventListener('popstate', handlePopState);
+    const handleOnline = () => { flushQueue(); };
+    window.addEventListener('online', handleOnline);
 
     return () => {
       if (blurTimerRef.current) {
@@ -515,8 +517,9 @@ export default function ExamPage() {
       window.removeEventListener('blur', handleBlur);
       window.removeEventListener('beforeunload', handleBeforeUnload);
       window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('online', handleOnline);
     };
-  }, [reportViolation, state.sessionId, state.studentId]);
+  }, [flushQueue, reportViolation, state.sessionId, state.studentId]);
 
   const requestFullscreenRecovery = async () => {
     try {
@@ -622,9 +625,9 @@ export default function ExamPage() {
   }
 
   return (
-    <main className="page-shell surface-grid">
-      <div className="page-wrap max-w-4xl">
-        <section className="space-y-2.5 fade-rise">
+    <main className="page-shell surface-grid min-h-[100dvh] flex flex-col justify-between">
+      <div className="page-wrap max-w-4xl w-full flex-1 flex flex-col justify-between gap-2">
+        <section className="flex-1 flex flex-col justify-between gap-2 fade-rise">
           {state.fullscreenModalOpen && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(17,33,61,0.7)] px-4">
               <div className="card-strong max-w-xl">
@@ -661,24 +664,26 @@ export default function ExamPage() {
             </div>
           </div>
 
-          <div className="card-strong">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="section-kicker">Current Prompt</p>
-              <span className="badge-orange">
-                {state.settings.enableQuestionTimer ? `${formatClock(currentQuestionTime)} for this question` : 'Per-question timer disabled'}
-              </span>
+          <div className="card-strong flex-1 flex flex-col justify-between">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="section-kicker">Current Prompt</p>
+                <span className="badge-orange">
+                  {state.settings.enableQuestionTimer ? `${formatClock(currentQuestionTime)} for this question` : 'Per-question timer disabled'}
+                </span>
+              </div>
+              <div className="mt-1.5 text-[clamp(0.92rem,2vw,1.1rem)] font-semibold leading-5 text-slate-900">
+                <MathText text={currentQuestion.question} />
+              </div>
+              {currentQuestion.image && (
+                <img src={currentQuestion.image} alt="Question" className="mt-2 max-h-36 rounded-[14px] border border-[rgba(17,33,61,0.08)] object-contain p-1.5" />
+              )}
             </div>
-            <div className="mt-2 text-[clamp(0.98rem,2vw,1.14rem)] font-semibold leading-5 text-slate-900">
-              <MathText text={currentQuestion.question} />
-            </div>
-            {currentQuestion.image && (
-              <img src={currentQuestion.image} alt="Question" className="mt-3 max-h-52 rounded-[16px] border border-[rgba(17,33,61,0.08)] object-contain p-2" />
-            )}
-            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
               {Object.entries(currentQuestion.options).map(([key, value]) => (
                 <button
                   key={key}
-                  className={`min-h-[68px] rounded-[14px] border px-2 py-1.5 text-left text-[clamp(0.74rem,1.7vw,0.82rem)] leading-4 transition ${
+                  className={`min-h-[54px] rounded-[14px] border px-2.5 py-1.5 text-left text-[clamp(0.74rem,1.7vw,0.82rem)] leading-4 transition ${
                     currentAnswer.selectedOption === key
                       ? 'border-[rgba(29,114,255,0.28)] bg-[rgba(29,114,255,0.12)] text-blue-900'
                       : 'border-[rgba(17,33,61,0.08)] bg-white/80 text-slate-700 hover:border-[rgba(255,138,42,0.24)] hover:bg-[rgba(255,138,42,0.08)]'
@@ -690,7 +695,7 @@ export default function ExamPage() {
                 </button>
               ))}
             </div>
-            <label className="mt-3 flex items-center gap-2 rounded-xl border border-[rgba(255,138,42,0.14)] bg-[rgba(255,138,42,0.08)] px-3 py-2 text-xs text-slate-700">
+            <label className="mt-2 flex items-center gap-2 rounded-xl border border-[rgba(255,138,42,0.14)] bg-[rgba(255,138,42,0.08)] px-3 py-1.5 text-xs text-slate-700">
               <input type="checkbox" checked={currentAnswer.skipped} onChange={(event) => toggleSkip(event.target.checked)} />
               Skip this question
             </label>

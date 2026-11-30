@@ -6,6 +6,7 @@ import { clearAdminSession } from '../lib/adminSession';
 
 const links = [
   { href: '/admin/dashboard', label: 'Dashboard' },
+  { href: '/admin/library', label: 'Paper Library' },
   { href: '/admin/create', label: 'Create Assessment' },
   { href: '/admin/live', label: 'Live Assessments' },
   { href: '/admin/previous', label: 'Previous Assessments' }
