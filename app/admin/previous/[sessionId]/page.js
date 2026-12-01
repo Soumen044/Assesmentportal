@@ -623,6 +623,14 @@ export default function PreviousAssessmentDetailPage() {
                   </div>
                 </div>
                 <div className="overflow-y-auto p-5 space-y-4">
+                  <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+                    <img src="/logo0300.png" alt="NSIC TSC Howrah" className="h-12 w-12 rounded-lg border border-slate-200 object-contain p-0.5" />
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">NSIC TSC HOWRAH</h3>
+                      <p className="text-[11px] text-slate-600">National Small Industries Corporation • Technical Services Centre</p>
+                      <p className="text-[11px] text-slate-500">Japangate, Balitikuri, Howrah – 711113 • E-Assessment Portal Report</p>
+                    </div>
+                  </div>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <div className="stat-card">
                       <p className="section-kicker">Participants</p>
