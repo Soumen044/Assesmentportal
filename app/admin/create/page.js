@@ -141,8 +141,9 @@ export default function CreateAssessmentPage() {
     }
   };
 
-  const handleUpload = async (event) => {
-    const file = event.target.files?.[0];
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+
+  const uploadQuestionFile = async (file) => {
     if (!file || !sessionReady) {
       return;
     }
@@ -157,13 +158,28 @@ export default function CreateAssessmentPage() {
       const response = await api.get(`/api/assessments/${session.sessionId}/questions`);
       setQuestions(response.data.questions || []);
       setCanvasTab('preview');
-      setMessage('Excel questions uploaded.');
+      setMessage(`Uploaded "${file.name}" successfully.`);
     } catch (err) {
       setMessage(err.response?.data?.error || 'Upload failed');
     } finally {
       setLoading(false);
-      event.target.value = '';
     }
+  };
+
+  const handleUpload = async (event) => {
+    const file = event.target.files?.[0];
+    await uploadQuestionFile(file);
+    event.target.value = '';
+  };
+
+  const handleDropFile = async (event) => {
+    event.preventDefault();
+    setIsDraggingFile(false);
+    if (!sessionReady || loading) {
+      return;
+    }
+    const file = event.dataTransfer?.files?.[0];
+    await uploadQuestionFile(file);
   };
 
   const handleDeleteQuestion = async (questionId) => {
@@ -422,8 +438,32 @@ export default function CreateAssessmentPage() {
                     <div className="mt-3 grid gap-3 xl:grid-cols-[0.9fr_1.1fr]">
                       <div className="compact-stack">
                         <div className="table-shell p-2.5">
-                          <label className="label">Upload Question Sheet</label>
-                          <input className="input" type="file" accept=".xlsx,.xls" onChange={handleUpload} disabled={!sessionReady || loading} />
+                          <label className="label">Upload Question Sheet (Drop Box)</label>
+                          <label
+                            onDragOver={(e) => {
+                              e.preventDefault();
+                              if (sessionReady && !loading) setIsDraggingFile(true);
+                            }}
+                            onDragLeave={() => setIsDraggingFile(false)}
+                            onDrop={handleDropFile}
+                            className={`mt-1 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-5 text-center transition ${
+                              isDraggingFile
+                                ? 'border-blue-500 bg-blue-50/70'
+                                : 'border-slate-300 bg-slate-50/60 hover:border-blue-400 hover:bg-blue-50/30'
+                            } ${!sessionReady || loading ? 'cursor-not-allowed opacity-60' : ''}`}
+                          >
+                            <input
+                              className="hidden"
+                              type="file"
+                              accept=".xlsx,.xls,.csv"
+                              onChange={handleUpload}
+                              disabled={!sessionReady || loading}
+                            />
+                            <span className="text-xs font-semibold text-slate-800">
+                              {loading ? 'Uploading questions...' : isDraggingFile ? 'Drop your file here' : 'Drag & drop Excel/CSV file here, or click to browse'}
+                            </span>
+                            <span className="mt-1 text-[11px] text-slate-500">Supports .xlsx, .xls, .csv</span>
+                          </label>
                           <p className="mt-2 text-compact text-slate-500">Template includes question, options, answer, and image only. Timing is set later in the timing step.</p>
                         </div>
                         <div className="table-shell p-2.5">
