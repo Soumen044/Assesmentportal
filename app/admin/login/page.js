@@ -18,6 +18,7 @@ export default function AdminLoginPage() {
     captchaVerified: false
   });
   const [otp, setOtp] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -152,7 +153,22 @@ export default function AdminLoginPage() {
                 </div>
                 <div>
                   <label className="label">Password</label>
-                  <input className="input" type="password" value={form.password} onChange={handleChange('password')} placeholder="Min 6 characters" />
+                  <div className="relative">
+                    <input
+                      className="input pr-16"
+                      type={showPassword ? 'text' : 'password'}
+                      value={form.password}
+                      onChange={handleChange('password')}
+                      placeholder="Min 6 characters"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    >
+                      {showPassword ? 'Hide' : 'Show'}
+                    </button>
+                  </div>
                 </div>
                 <label className="flex items-center gap-2 rounded-xl border border-[rgba(29,114,255,0.12)] bg-[rgba(29,114,255,0.05)] px-3 py-2 text-xs text-slate-600">
                   <input type="checkbox" checked={form.captchaVerified} onChange={handleChange('captchaVerified')} />
