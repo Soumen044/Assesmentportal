@@ -1,5 +1,7 @@
 'use client';
 
+import { useMemo, useState } from 'react';
+
 function formatTime(timestamp) {
   if (!timestamp) {
     return '-';
@@ -16,19 +18,96 @@ function formatViolationSummary(summary = {}) {
 }
 
 export default function LiveStudentList({ data, emptyMessage = 'No students yet.' }) {
-  const entries = Object.entries(data || {}).sort(([, left], [, right]) => {
-    const leftTime = Number(left?.joinedAt || left?.lastSeenAt || 0);
-    const rightTime = Number(right?.joinedAt || right?.lastSeenAt || 0);
-    return rightTime - leftTime;
-  });
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
 
-  if (!entries.length) {
+  const allEntries = useMemo(() => {
+    return Object.entries(data || {}).sort(([, left], [, right]) => {
+      const leftTime = Number(left?.joinedAt || left?.lastSeenAt || 0);
+      const rightTime = Number(right?.joinedAt || right?.lastSeenAt || 0);
+      return rightTime - leftTime;
+    });
+  }, [data]);
+
+  const counts = useMemo(() => {
+    let waiting = 0;
+    let started = 0;
+    let submitted = 0;
+    allEntries.forEach(([, s]) => {
+      const st = s?.status || 'waiting';
+      if (st === 'waiting') waiting += 1;
+      else if (st === 'submitted') submitted += 1;
+      else started += 1;
+    });
+    return { total: allEntries.length, waiting, started, submitted };
+  }, [allEntries]);
+
+  const entries = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allEntries.filter(([studentId, student]) => {
+      const st = student?.status || 'waiting';
+      if (statusFilter !== 'all' && st !== statusFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        String(student?.name || '').toLowerCase().includes(q)
+        || String(studentId || '').toLowerCase().includes(q)
+      );
+    });
+  }, [allEntries, search, statusFilter]);
+
+  if (!allEntries.length) {
     return <p className="text-xs text-slate-500">{emptyMessage}</p>;
   }
 
   return (
-    <div className="compact-scroll pb-1">
-      <div className="grid auto-cols-[minmax(238px,1fr)] grid-flow-col gap-2 xl:grid-flow-row xl:grid-cols-2 xl:auto-cols-auto">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setStatusFilter('all')}
+            className={`rounded-full px-2.5 py-1 font-medium transition ${statusFilter === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+          >
+            All ({counts.total})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('waiting')}
+            className={`rounded-full px-2.5 py-1 font-medium transition ${statusFilter === 'waiting' ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700 hover:bg-blue-100'}`}
+          >
+            Waiting ({counts.waiting})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('started')}
+            className={`rounded-full px-2.5 py-1 font-medium transition ${statusFilter === 'started' ? 'bg-orange-600 text-white' : 'bg-orange-50 text-orange-700 hover:bg-orange-100'}`}
+          >
+            In Progress ({counts.started})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('submitted')}
+            className={`rounded-full px-2.5 py-1 font-medium transition ${statusFilter === 'submitted' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}`}
+          >
+            Submitted ({counts.submitted})
+          </button>
+        </div>
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search student name or ID..."
+          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-orange-400 sm:w-56"
+        />
+      </div>
+
+      {!entries.length ? (
+        <p className="text-xs text-slate-500">No matching students found.</p>
+      ) : (
+        <div className="compact-scroll pb-1">
+          <div className="grid auto-cols-[minmax(238px,1fr)] grid-flow-col gap-2 xl:grid-flow-row xl:grid-cols-2 xl:auto-cols-auto">
         {entries.map(([studentId, student]) => (
           <div key={studentId} className="card fade-rise p-2.5">
           <div className="flex items-center justify-between gap-2">
@@ -83,7 +162,9 @@ export default function LiveStudentList({ data, emptyMessage = 'No students yet.
           </div>
           </div>
         ))}
-      </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

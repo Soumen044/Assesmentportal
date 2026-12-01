@@ -4,17 +4,19 @@
 
 :root {
   color-scheme: light;
-  --paper: #fffaf2;
+  --paper: #fffbf5;
   --paper-strong: #ffffff;
-  --ink: #11213d;
-  --muted: #60708b;
-  --line: rgba(19, 47, 91, 0.12);
-  --blue: #1d72ff;
-  --blue-deep: #0d4fe3;
-  --orange: #ff8a2a;
-  --orange-deep: #f26b17;
-  --sky-wash: rgba(29, 114, 255, 0.12);
-  --orange-wash: rgba(255, 138, 42, 0.14);
+  --sandstone: #f6efe6;
+  --ink: #1e293b;
+  --muted: #5b687c;
+  --line: rgba(30, 41, 59, 0.12);
+  --blue: #1d4ed8;
+  --blue-deep: #1e40af;
+  --orange: #ea580c;
+  --orange-deep: #c2410c;
+  --emerald: #059669;
+  --sky-wash: rgba(29, 78, 216, 0.1);
+  --orange-wash: rgba(234, 88, 12, 0.12);
 }
 
 * {
