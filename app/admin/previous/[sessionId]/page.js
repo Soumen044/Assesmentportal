@@ -312,6 +312,9 @@ export default function PreviousAssessmentDetailPage() {
                   <button className="btn-outline" onClick={handlePreviewPdf} disabled={previewingPdf || loading}>
                     {previewingPdf ? 'Loading PDF...' : 'Preview PDF'}
                   </button>
+                  <button className="btn-outline" onClick={() => router.push(`/admin/previous/${sessionId}/report`)} disabled={loading}>
+                    Customize PDF Report
+                  </button>
                   <button className="btn-outline" onClick={handleExportPdf} disabled={downloadingPdfId === sessionId || loading}>
                     {downloadingPdfId === sessionId ? 'Exporting...' : 'Export PDF'}
                   </button>
