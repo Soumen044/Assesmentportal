@@ -10,18 +10,18 @@ export default function HomePage() {
           <div className="relative grid gap-4 lg:grid-cols-[1.2fr_0.8fr] lg:items-start">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
-                <div className="badge-blue">Assessment Portal</div>
-                <div className="badge-slate">Fast Entry</div>
+                <div className="badge-blue">NSIC TSC Howrah</div>
+                <div className="badge-slate">Institutional Assessment Portal</div>
               </div>
               <div className="space-y-2">
-                <h1 className="hero-title max-w-3xl">Launch, monitor, and join exams without scrolling through filler.</h1>
+                <h1 className="hero-title max-w-3xl">Interactive Assessments, Built for 90+ Students.</h1>
                 <p className="hero-subtitle max-w-2xl">
-                  Admin and student actions stay at the top, with compact cards and tighter controls for faster use on desktop and phone.
+                  Teachers can author or import Excel question papers, open live waiting rooms, and export class analytics. Students join in seconds with just their name and mobile number.
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Link className="btn-primary" href="/admin/login">Enter Admin Panel</Link>
-                <Link className="btn-accent" href="/student">Join as Student</Link>
+              <div className="flex flex-wrap gap-3">
+                <Link className="btn-accent" href="/student">Join Exam Room (Student)</Link>
+                <Link className="btn-primary" href="/admin/login">Teacher / Admin Portal</Link>
               </div>
             </div>
             <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-1">

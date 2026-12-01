@@ -382,3 +382,38 @@ canvas {
     line-height: 1.35;
   }
 }
+
+
+/* Custom sleek scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(234, 88, 12, 0.35) rgba(246, 239, 230, 0.7);
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(246, 239, 230, 0.7);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(234, 88, 12, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(234, 88, 12, 0.6);
+}
+
+/* Wayground-style tactile quiz option tiles */
+.quiz-option {
+  @apply flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-orange-400 hover:bg-orange-50/40 hover:shadow-sm;
+}
+
+.quiz-option-selected {
+  @apply border-orange-500 bg-orange-50/80 ring-2 ring-orange-200;
+}

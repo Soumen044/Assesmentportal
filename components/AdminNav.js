@@ -30,12 +30,12 @@ export default function AdminNav() {
     <nav className="card-strong mb-3 flex flex-col gap-2 md:flex-row md:items-center md:justify-between fade-rise">
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="badge-blue">Admin Control Deck</div>
+          <div className="badge-blue">NSIC TSC Howrah</div>
           <div className="badge-slate">{todayLabel}</div>
         </div>
         <div>
           <p className="section-title">Assessment Command Center</p>
-          <p className="text-compact text-slate-600">Sessions, monitoring, exports, notifications.</p>
+          <p className="text-compact text-slate-600">Create papers, manage live waiting rooms, monitor 90+ students & export reports.</p>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
