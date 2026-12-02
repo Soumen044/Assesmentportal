@@ -300,7 +300,7 @@ export default function PreviousAssessmentDetailPage() {
             </div>
 
             <div className="card">
-              <div className="panel-tabs flex w-full flex-wrap gap-2">
+              <div className="assessment-tabs">
                 {[
                   ['summary', 'Summary'],
                   ['analysis', `Item Analysis (${itemAnalysis.length})`],
@@ -309,7 +309,7 @@ export default function PreviousAssessmentDetailPage() {
                 ].map(([key, label]) => (
                   <button
                     key={key}
-                    className={`tab-chip min-h-12 flex-1 px-4 py-3 text-sm font-bold text-white sm:min-w-[150px] ${tab === key ? 'border-blue-950 bg-blue-950 shadow-lg shadow-blue-950/25' : 'border-slate-700 bg-slate-800 hover:border-blue-700 hover:bg-blue-800'}`}
+                    className={`tab-chip ${tab === key ? 'tab-chip-active' : ''}`}
                     onClick={() => setTab(key)}
                   >
                     {label}
@@ -491,7 +491,7 @@ export default function PreviousAssessmentDetailPage() {
                       </div>
                     </div>
                     <p className="text-xs text-slate-500">Scroll down to view every student; scroll horizontally to inspect question answers.</p>
-                    <div className="table-shell max-h-[70vh] max-w-full overflow-x-auto overflow-y-auto">
+                    <div className="table-shell results-table-scroll">
                       <table className="min-w-max text-[11px]">
                         <thead className="sticky top-0 z-10 bg-white shadow-sm">
                           <tr className="border-b border-[rgba(17,33,61,0.08)] text-left text-slate-500">

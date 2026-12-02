@@ -30,13 +30,23 @@ export default function AdminDashboardPage() {
   const [profileForm, setProfileForm] = useState({ name: '', organization: '', currentPassword: '', newPassword: '' });
   const [savingProfile, setSavingProfile] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
+  const [profileLoading, setProfileLoading] = useState(true);
 
   useEffect(() => {
     api.get('/api/auth/me').then((response) => {
       setUser(response.data.user);
       setProfileForm((form) => ({ ...form, name: response.data.user.name || '', organization: response.data.user.organization || '' }));
       localStorage.setItem('adminUser', JSON.stringify(response.data.user));
-    }).catch(() => {});
+    }).catch(() => {
+      const cached = localStorage.getItem('adminUser');
+      if (cached) {
+        try {
+          const cachedUser = JSON.parse(cached);
+          setUser(cachedUser);
+          setProfileForm((form) => ({ ...form, name: cachedUser.name || '', organization: cachedUser.organization || '' }));
+        } catch { /* Ignore malformed cached account data. */ }
+      }
+    }).finally(() => setProfileLoading(false));
     const loadAssessments = async () => {
       try {
         const response = await api.get('/api/assessments');
@@ -158,7 +168,7 @@ export default function AdminDashboardPage() {
 
             <div className="card">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="panel-tabs flex w-full flex-wrap gap-2">
+                <div className="assessment-tabs">
                   {[
                     ['sessions', 'Sessions'],
                     ['papers', `Question Papers (${papers.length})`],
@@ -168,7 +178,7 @@ export default function AdminDashboardPage() {
                   ].map(([key, label]) => (
                     <button
                       key={key}
-                      className={`tab-chip min-h-12 flex-1 px-4 py-3 text-sm font-bold text-white sm:min-w-[150px] ${tab === key ? 'border-blue-950 bg-blue-950 shadow-lg shadow-blue-950/25' : 'border-slate-700 bg-slate-800 hover:border-blue-700 hover:bg-blue-800'}`}
+                      className={`tab-chip ${tab === key ? 'tab-chip-active' : ''}`}
                       onClick={() => setTab(key)}
                     >
                       {label}
@@ -275,7 +285,7 @@ export default function AdminDashboardPage() {
                 <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
                   <div className="mb-4 flex items-center justify-between gap-3">
                     <div><p className="font-bold text-slate-900">Account details</p><p className="text-xs text-slate-500">View and manage your examiner profile.</p></div>
-                    {!editingProfile && <button className="btn-primary" onClick={beginProfileEdit}>Edit profile</button>}
+                    {!editingProfile && <button className="btn-primary" onClick={beginProfileEdit} disabled={profileLoading || !user}>{profileLoading ? 'Loading...' : 'Edit profile'}</button>}
                   </div>
                   {!editingProfile ? (
                     <dl className="grid gap-3 sm:grid-cols-2"><div><dt className="section-kicker">Full name</dt><dd className="mt-1 font-semibold text-slate-900">{user?.name || '—'}</dd></div><div><dt className="section-kicker">Organization</dt><dd className="mt-1 font-semibold text-slate-900">{user?.organization || '—'}</dd></div><div><dt className="section-kicker">Username</dt><dd className="mt-1 font-semibold text-slate-900">{user?.username || '—'}</dd></div><div><dt className="section-kicker">Email</dt><dd className="mt-1 font-semibold text-slate-900">{user?.email || '—'}</dd></div><div><dt className="section-kicker">Role</dt><dd className="mt-1 font-semibold capitalize text-slate-900">{user?.role || 'examiner'}</dd></div><div><dt className="section-kicker">Password</dt><dd className="mt-1 font-semibold text-slate-700">Hidden for your security</dd></div></dl>
