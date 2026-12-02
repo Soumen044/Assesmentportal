@@ -65,6 +65,16 @@ export default function AdminDashboardPage() {
     finally { setSavingProfile(false); }
   };
 
+  const beginProfileEdit = () => {
+    setProfileForm({
+      name: user?.name || '',
+      organization: user?.organization || '',
+      currentPassword: '',
+      newPassword: ''
+    });
+    setEditingProfile(true);
+  };
+
   const deleteSession = async (assessment) => {
     const password = window.prompt(`Enter your password to delete "${assessment.name}".`);
     if (!password) return;
@@ -158,7 +168,7 @@ export default function AdminDashboardPage() {
                   ].map(([key, label]) => (
                     <button
                       key={key}
-                      className={`tab-chip min-h-12 flex-1 px-4 py-3 text-sm font-bold sm:min-w-[150px] ${tab === key ? 'border-blue-900 bg-blue-950 text-white shadow-lg shadow-blue-950/20' : 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-blue-100 hover:text-blue-950'}`}
+                      className={`tab-chip min-h-12 flex-1 px-4 py-3 text-sm font-bold text-white sm:min-w-[150px] ${tab === key ? 'border-blue-950 bg-blue-950 shadow-lg shadow-blue-950/25' : 'border-slate-700 bg-slate-800 hover:border-blue-700 hover:bg-blue-800'}`}
                       onClick={() => setTab(key)}
                     >
                       {label}
@@ -265,7 +275,7 @@ export default function AdminDashboardPage() {
                 <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
                   <div className="mb-4 flex items-center justify-between gap-3">
                     <div><p className="font-bold text-slate-900">Account details</p><p className="text-xs text-slate-500">View and manage your examiner profile.</p></div>
-                    {!editingProfile && <button className="btn-primary" onClick={() => setEditingProfile(true)}>Edit profile</button>}
+                    {!editingProfile && <button className="btn-primary" onClick={beginProfileEdit}>Edit profile</button>}
                   </div>
                   {!editingProfile ? (
                     <dl className="grid gap-3 sm:grid-cols-2"><div><dt className="section-kicker">Full name</dt><dd className="mt-1 font-semibold text-slate-900">{user?.name || '—'}</dd></div><div><dt className="section-kicker">Organization</dt><dd className="mt-1 font-semibold text-slate-900">{user?.organization || '—'}</dd></div><div><dt className="section-kicker">Username</dt><dd className="mt-1 font-semibold text-slate-900">{user?.username || '—'}</dd></div><div><dt className="section-kicker">Email</dt><dd className="mt-1 font-semibold text-slate-900">{user?.email || '—'}</dd></div><div><dt className="section-kicker">Role</dt><dd className="mt-1 font-semibold capitalize text-slate-900">{user?.role || 'examiner'}</dd></div><div><dt className="section-kicker">Password</dt><dd className="mt-1 font-semibold text-slate-700">Hidden for your security</dd></div></dl>

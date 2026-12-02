@@ -9,6 +9,7 @@ export default function AdminLoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState('login'); // 'login' | 'register'
   const [stage, setStage] = useState('form'); // 'form' | 'otp'
+  const [loginMethod, setLoginMethod] = useState('email');
   const [form, setForm] = useState({
     name: '',
     username: '',
@@ -18,6 +19,8 @@ export default function AdminLoginPage() {
     captchaVerified: false
   });
   const [otp, setOtp] = useState('');
+  const [captcha, setCaptcha] = useState({ id: '', image: '' });
+  const [captchaAnswer, setCaptchaAnswer] = useState('');
   const [otpEmail, setOtpEmail] = useState('');
   const [otpExpiresAt, setOtpExpiresAt] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -26,12 +29,27 @@ export default function AdminLoginPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (hasValidAdminToken()) {
+    const replacedSession = new URLSearchParams(window.location.search).get('session') === 'replaced';
+    if (replacedSession) setError('This account was signed in from another tab or device. Sign in again to continue here.');
+    if (hasValidAdminToken() && !replacedSession) {
       router.replace('/admin/dashboard');
       return;
     }
-    clearAdminSession({ forceRedirect: false });
+    if (!replacedSession) clearAdminSession({ forceRedirect: false });
   }, [router]);
+
+  const loadCaptcha = async () => {
+    setCaptchaAnswer('');
+    try {
+      const response = await api.get('/api/auth/captcha');
+      setCaptcha({ id: response.data.id, image: response.data.image });
+    } catch {
+      setCaptcha({ id: '', image: '' });
+      setError('Unable to load the security challenge. Refresh the page to try again.');
+    }
+  };
+
+  useEffect(() => { loadCaptcha(); }, []);
 
   const handleChange = (field) => (event) => {
     const value = field === 'captchaVerified' ? event.target.checked : event.target.value;
@@ -50,19 +68,23 @@ export default function AdminLoginPage() {
     setError('');
     setLoading(true);
     try {
-      const response = await api.post('/api/auth/login', {
-        username: form.username,
-        password: form.password,
-        captchaVerified: form.captchaVerified
-      });
+      const response = loginMethod === 'email'
+        ? await api.post('/api/auth/login/email', { email: form.email, captchaId: captcha.id, captchaAnswer })
+        : await api.post('/api/auth/login', { username: form.username, password: form.password, captchaId: captcha.id, captchaAnswer });
+      setForm((current) => ({ ...current, username: response.data.username || current.username }));
       setOtpEmail(response.data.email || 'your email address');
       setOtpExpiresAt(response.data.expiresAt || Date.now() + 10 * 60 * 1000);
       setOtp('');
       setStage('otp');
     } catch (err) {
-      setError(err.response?.data?.error || 'Login failed');
+      if (err.response?.data?.code === 'EMAIL_NOT_FOUND') {
+        setForm((current) => ({ ...current, email: current.email.trim().toLowerCase() }));
+        setMode('register');
+        setError('No account uses this email yet. Complete registration below.');
+      } else setError(err.response?.data?.error || 'Login failed');
     } finally {
       setLoading(false);
+      await loadCaptcha();
     }
   };
 
@@ -76,7 +98,8 @@ export default function AdminLoginPage() {
         email: form.email,
         organization: form.organization,
         password: form.password,
-        captchaVerified: form.captchaVerified
+        captchaId: captcha.id,
+        captchaAnswer
       });
       setOtpEmail(response.data.email || form.email);
       setOtpExpiresAt(response.data.expiresAt || Date.now() + 10 * 60 * 1000);
@@ -86,6 +109,7 @@ export default function AdminLoginPage() {
       setError(err.response?.data?.error || 'Registration failed');
     } finally {
       setLoading(false);
+      await loadCaptcha();
     }
   };
 
@@ -95,6 +119,7 @@ export default function AdminLoginPage() {
     try {
       const res = await api.post('/api/auth/verify-otp', { username: form.username.trim().toLowerCase(), otp });
       localStorage.setItem('adminToken', res.data.token);
+      sessionStorage.setItem('adminTabToken', res.data.token);
       if (res.data.user) {
         localStorage.setItem('adminUser', JSON.stringify(res.data.user));
       }
@@ -138,12 +163,18 @@ export default function AdminLoginPage() {
               {stage === 'otp'
                 ? 'Enter the 6-digit OTP sent to your email.'
                 : mode === 'login'
-                  ? 'Enter credentials and request OTP.'
+                  ? loginMethod === 'email' ? 'Enter your email to request a secure sign-in OTP.' : 'Enter credentials and request OTP.'
                   : 'Create an institutional examiner account to build and host assessments.'}
             </p>
 
             {stage === 'form' && (
               <div className="mt-4 space-y-2.5">
+                {mode === 'login' && (
+                  <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1">
+                    <button type="button" className={`rounded-lg px-3 py-2 text-xs font-bold ${loginMethod === 'email' ? 'bg-blue-950 text-white shadow' : 'text-slate-600'}`} onClick={() => { setLoginMethod('email'); setError(''); }}>Email and OTP</button>
+                    <button type="button" className={`rounded-lg px-3 py-2 text-xs font-bold ${loginMethod === 'credentials' ? 'bg-blue-950 text-white shadow' : 'text-slate-600'}`} onClick={() => { setLoginMethod('credentials'); setError(''); }}>Username and password</button>
+                  </div>
+                )}
                 {mode === 'register' && (
                   <div className="grid gap-2 sm:grid-cols-2">
                     <div>
@@ -156,7 +187,12 @@ export default function AdminLoginPage() {
                     </div>
                   </div>
                 )}
-                <div className={mode === 'register' ? 'grid gap-2 sm:grid-cols-2' : ''}>
+                {mode === 'login' && loginMethod === 'email' ? (
+                  <div>
+                    <label className="label">Email address</label>
+                    <input className="input" type="email" autoComplete="email" value={form.email} onChange={handleChange('email')} placeholder="name@organization.org" />
+                  </div>
+                ) : <div className={mode === 'register' ? 'grid gap-2 sm:grid-cols-2' : ''}>
                   <div>
                     <label className="label">Username</label>
                     <input className="input" value={form.username} onChange={handleChange('username')} placeholder="examiner_id" />
@@ -167,8 +203,8 @@ export default function AdminLoginPage() {
                       <input className="input" type="email" value={form.email} onChange={handleChange('email')} placeholder="name@org.edu" />
                     </div>
                   )}
-                </div>
-                <div>
+                </div>}
+                {(mode === 'register' || loginMethod === 'credentials') && <div>
                   <label className="label">Password</label>
                   <div className="relative">
                     <input
@@ -186,16 +222,18 @@ export default function AdminLoginPage() {
                       {showPassword ? 'Hide' : 'Show'}
                     </button>
                   </div>
+                </div>}
+                <div className="rounded-xl border border-blue-100 bg-slate-50 p-3">
+                  <div className="flex items-center justify-between gap-2"><label className="label">Security CAPTCHA <span className="font-normal text-slate-500">(required)</span></label><button type="button" className="btn-outline px-2 py-1 text-xs" onClick={loadCaptcha}>New image</button></div>
+                  {captcha.image ? <img className="mt-1 h-[70px] w-[260px] max-w-full rounded-lg border border-slate-200 bg-white" src={captcha.image} alt="CAPTCHA challenge" /> : <p className="mt-2 text-xs text-rose-600">CAPTCHA unavailable</p>}
+                  <input className="input mt-2" value={captchaAnswer} onChange={(event) => setCaptchaAnswer(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))} autoComplete="off" aria-label="Enter CAPTCHA characters" placeholder="Type the six characters shown" maxLength={6} />
+                  <p className="mt-1 text-[11px] text-slate-500">Expires in 4 minutes; up to 3 attempts.</p>
                 </div>
-                <label className="flex items-center gap-2 rounded-xl border border-[rgba(29,114,255,0.12)] bg-[rgba(29,114,255,0.05)] px-3 py-2 text-xs text-slate-600">
-                  <input type="checkbox" checked={form.captchaVerified} onChange={handleChange('captchaVerified')} />
-                  CAPTCHA placeholder confirmed
-                </label>
                 {error && <p className="text-xs text-red-600">{error}</p>}
                 <button
                   className="btn-primary w-full"
                   onClick={mode === 'login' ? handleLogin : handleRegister}
-                  disabled={loading}
+                  disabled={loading || !captcha.id || captchaAnswer.length !== 6 || (mode === 'login' && loginMethod === 'email' && !form.email) || (mode === 'login' && loginMethod === 'credentials' && (!form.username || !form.password)) || (mode === 'register' && (!form.name || !form.username || !form.email || !form.password))}
                 >
                   {loading ? 'Sending OTP...' : mode === 'login' ? 'Continue' : 'Create Account & Send OTP'}
                 </button>
@@ -206,7 +244,7 @@ export default function AdminLoginPage() {
               <div className="mt-4 space-y-3">
                 <div className="glass-banner">
                   <p className="text-xs text-slate-600">OTP sent to <span className="font-semibold text-slate-900">{otpEmail}</span>. Check your inbox and enter it below.</p>
-                  <p className="mt-1 text-xs text-slate-500">This OTP expires in {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')} (10 minutes after sending).</p>
+                  <p className="mt-1 text-xs text-slate-500">{secondsLeft > 0 ? `This OTP expires in ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}.` : 'This OTP has expired. Return and request a new one.'}</p>
                 </div>
                 <div>
                   <label className="label">One-Time Password</label>
@@ -215,7 +253,7 @@ export default function AdminLoginPage() {
                 {error && <p className="text-xs text-red-600">{error}</p>}
                 <div className="flex gap-2">
                   <button className="btn-outline" onClick={() => setStage('form')} disabled={loading}>Back</button>
-                  <button className="btn-accent flex-1" onClick={handleVerifyOtp} disabled={loading}>
+                  <button className="btn-accent flex-1" onClick={handleVerifyOtp} disabled={loading || secondsLeft <= 0 || otp.length !== 6}>
                     {loading ? 'Verifying...' : 'Unlock Dashboard'}
                   </button>
                 </div>
@@ -228,7 +266,7 @@ export default function AdminLoginPage() {
               <div className="badge-orange">Admin Access</div>
               <h1 className="hero-title text-2xl md:text-4xl">Sign in fast.</h1>
               <p className="hero-subtitle">
-                Password, CAPTCHA confirmation, and OTP keep access locked without making the screen tall.
+                Choose email OTP sign-in or username and password. A required image CAPTCHA protects every request, and secure sessions expire after four hours.
               </p>
               <div className="grid gap-2 sm:grid-cols-2">
                 <div className="stat-card">
