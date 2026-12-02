@@ -18,6 +18,9 @@ export default function AdminLoginPage() {
     captchaVerified: false
   });
   const [otp, setOtp] = useState('');
+  const [otpEmail, setOtpEmail] = useState('');
+  const [otpExpiresAt, setOtpExpiresAt] = useState(0);
+  const [secondsLeft, setSecondsLeft] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -35,15 +38,26 @@ export default function AdminLoginPage() {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
+  useEffect(() => {
+    if (stage !== 'otp' || !otpExpiresAt) return undefined;
+    const updateCountdown = () => setSecondsLeft(Math.max(0, Math.ceil((otpExpiresAt - Date.now()) / 1000)));
+    updateCountdown();
+    const timer = window.setInterval(updateCountdown, 1000);
+    return () => window.clearInterval(timer);
+  }, [stage, otpExpiresAt]);
+
   const handleLogin = async () => {
     setError('');
     setLoading(true);
     try {
-      await api.post('/api/auth/login', {
+      const response = await api.post('/api/auth/login', {
         username: form.username,
         password: form.password,
         captchaVerified: form.captchaVerified
       });
+      setOtpEmail(response.data.email || 'your email address');
+      setOtpExpiresAt(response.data.expiresAt || Date.now() + 10 * 60 * 1000);
+      setOtp('');
       setStage('otp');
     } catch (err) {
       setError(err.response?.data?.error || 'Login failed');
@@ -56,7 +70,7 @@ export default function AdminLoginPage() {
     setError('');
     setLoading(true);
     try {
-      await api.post('/api/auth/register', {
+      const response = await api.post('/api/auth/register', {
         name: form.name,
         username: form.username,
         email: form.email,
@@ -64,6 +78,9 @@ export default function AdminLoginPage() {
         password: form.password,
         captchaVerified: form.captchaVerified
       });
+      setOtpEmail(response.data.email || form.email);
+      setOtpExpiresAt(response.data.expiresAt || Date.now() + 10 * 60 * 1000);
+      setOtp('');
       setStage('otp');
     } catch (err) {
       setError(err.response?.data?.error || 'Registration failed');
@@ -188,11 +205,12 @@ export default function AdminLoginPage() {
             {stage === 'otp' && (
               <div className="mt-4 space-y-3">
                 <div className="glass-banner">
-                  <p className="text-xs text-slate-600">OTP sent for <span className="font-semibold text-slate-900">{form.username}</span>.</p>
+                  <p className="text-xs text-slate-600">OTP sent to <span className="font-semibold text-slate-900">{otpEmail}</span>. Check your inbox and enter it below.</p>
+                  <p className="mt-1 text-xs text-slate-500">This OTP expires in {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')} (10 minutes after sending).</p>
                 </div>
                 <div>
                   <label className="label">One-Time Password</label>
-                  <input className="input" value={otp} onChange={(event) => setOtp(event.target.value)} placeholder="6-digit code" />
+                  <input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit code" />
                 </div>
                 {error && <p className="text-xs text-red-600">{error}</p>}
                 <div className="flex gap-2">

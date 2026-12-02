@@ -302,26 +302,26 @@ export default function PreviousAssessmentDetailPage() {
                   {assessment && <p className="mt-1 text-compact text-slate-600">{assessment.sessionId}</p>}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <button className="btn-outline" onClick={() => router.push('/admin/previous')}>Back</button>
-                  <button className="btn-outline" onClick={() => loadOverview(true)} disabled={refreshing || loading}>
+                  <button title="Return to the list of completed assessments." className="btn-outline" onClick={() => router.push('/admin/previous')}>Back</button>
+                  <button title="Reload participants, scores and item analysis from the server." className="btn-outline" onClick={() => loadOverview(true)} disabled={refreshing || loading}>
                     {refreshing ? 'Refreshing...' : 'Refresh'}
                   </button>
-                  <button className="btn-outline" onClick={() => setShowResultPreview(true)} disabled={loading || !assessment}>
+                  <button title="Preview the results screen with rankings and participant performance." className="btn-outline" onClick={() => setShowResultPreview(true)} disabled={loading || !assessment}>
                     Preview Result
                   </button>
-                  <button className="btn-outline" onClick={handlePreviewPdf} disabled={previewingPdf || loading}>
+                  <button title="Open a PDF preview using the default NSIC report layout." className="btn-outline" onClick={handlePreviewPdf} disabled={previewingPdf || loading}>
                     {previewingPdf ? 'Loading PDF...' : 'Preview PDF'}
                   </button>
-                  <button className="btn-outline" onClick={() => router.push(`/admin/previous/${sessionId}/report`)} disabled={loading}>
+                  <button title="Choose report columns, orientation, summary fields and included students, then preview or export." className="btn-outline" onClick={() => router.push(`/admin/previous/${sessionId}/report`)} disabled={loading}>
                     Customize PDF Report
                   </button>
-                  <button className="btn-outline" onClick={handleExportPdf} disabled={downloadingPdfId === sessionId || loading}>
+                  <button title="Download the standard branded PDF results report." className="btn-outline" onClick={handleExportPdf} disabled={downloadingPdfId === sessionId || loading}>
                     {downloadingPdfId === sessionId ? 'Exporting...' : 'Export PDF'}
                   </button>
-                  <button className="btn-primary" onClick={handleExport} disabled={downloadingId === sessionId || loading}>
+                  <button title="Download participant results and question responses as CSV." className="btn-primary" onClick={handleExport} disabled={downloadingId === sessionId || loading}>
                     {downloadingId === sessionId ? 'Exporting...' : 'Export CSV'}
                   </button>
-                  <button className="btn-accent" onClick={handleDelete} disabled={deleting || loading}>
+                  <button title="Permanently delete this assessment after password confirmation." className="btn-accent" onClick={handleDelete} disabled={deleting || loading}>
                     {deleting ? 'Deleting...' : 'Delete'}
                   </button>
                 </div>

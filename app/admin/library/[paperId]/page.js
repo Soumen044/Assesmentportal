@@ -31,6 +31,8 @@ export default function PaperEditorPage() {
   const [savingQuestion, setSavingQuestion] = useState(false);
   const [uploadingExcel, setUploadingExcel] = useState(false);
   const [launching, setLaunching] = useState(false);
+  const [editingId, setEditingId] = useState('');
+  const [editForm, setEditForm] = useState(emptyQuestion);
 
   const sampleTemplateUrl = `${process.env.NEXT_PUBLIC_API_BASE_URL || ''}/api/assessments/sample-template`;
 
@@ -107,6 +109,40 @@ export default function PaperEditorPage() {
     }
   };
 
+  const beginEditQuestion = (question) => {
+    setEditingId(question.id);
+    setEditForm({
+      question: question.question || '',
+      A: question.options?.A || '',
+      B: question.options?.B || '',
+      C: question.options?.C || '',
+      D: question.options?.D || '',
+      answer: question.answer || 'A',
+      image: question.image || ''
+    });
+  };
+
+  const saveQuestionEdit = async (event) => {
+    event.preventDefault();
+    setSavingQuestion(true);
+    setMessage('');
+    try {
+      const response = await api.put(`/api/papers/${paperId}/questions/${editingId}`, {
+        question: editForm.question,
+        options: { A: editForm.A, B: editForm.B, C: editForm.C, D: editForm.D },
+        answer: editForm.answer,
+        image: editForm.image
+      });
+      setQuestions(response.data.questions || []);
+      setEditingId('');
+      setMessage('Question updated.');
+    } catch (err) {
+      setMessage(err.response?.data?.error || 'Unable to update question.');
+    } finally {
+      setSavingQuestion(false);
+    }
+  };
+
   const handleInstantLaunch = async () => {
     if (!questions.length) {
       setMessage('Add at least one question before launching.');
@@ -145,7 +181,7 @@ export default function PaperEditorPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="badge-slate">{questions.length} Questions</div>
-                  <button
+                  <button title="Create a live session from this saved paper and open its waiting room."
                     className="btn-accent"
                     onClick={handleInstantLaunch}
                     disabled={launching || !questions.length}
@@ -161,8 +197,8 @@ export default function PaperEditorPage() {
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="section-title text-base">Add Question</h2>
                   <div className="flex items-center gap-2">
-                    <a href={sampleTemplateUrl} className="btn-outline">Sample .xlsx</a>
-                    <label className="btn-primary cursor-pointer">
+                    <a title="Download the Excel template with the required question and answer columns." href={sampleTemplateUrl} className="btn-outline">Sample .xlsx</a>
+                    <label title="Import questions in bulk from a completed Excel template." className="btn-primary cursor-pointer">
                       {uploadingExcel ? 'Importing...' : 'Import Excel'}
                       <input type="file" accept=".xlsx,.xls" className="hidden" onChange={handleExcelUpload} disabled={uploadingExcel} />
                     </label>
@@ -172,6 +208,7 @@ export default function PaperEditorPage() {
                 <form onSubmit={handleAddQuestion} className="space-y-2">
                   <div>
                     <label className="label">Question Prompt (Supports $LaTeX$)</label>
+                    <p className="mb-1 text-[11px] text-slate-500">Functions, fractions, roots, powers and symbols work inside $...$. Example: $f(x)=\frac{x^2+1}{2}$ or $$\int_0^1 x^2 dx$$</p>
                     <textarea
                       className="input min-h-[72px]"
                       value={form.question}
@@ -219,6 +256,19 @@ export default function PaperEditorPage() {
                 <div className="compact-scroll max-h-[520px] space-y-2 pr-1">
                   {questions.map((q, idx) => (
                     <div key={q.id} className="table-shell p-2.5">
+                      {editingId === q.id ? (
+                        <form onSubmit={saveQuestionEdit} className="space-y-2">
+                          <textarea className="input min-h-[64px]" aria-label="Edit question text" value={editForm.question} onChange={(e) => setEditForm((f) => ({ ...f, question: e.target.value }))} />
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {['A', 'B', 'C', 'D'].map((key) => <input key={key} className="input" aria-label={`Edit option ${key}`} placeholder={`Option ${key}`} value={editForm[key]} onChange={(e) => setEditForm((f) => ({ ...f, [key]: e.target.value }))} />)}
+                          </div>
+                          <div className="flex gap-2">
+                            <select className="input" value={editForm.answer} onChange={(e) => setEditForm((f) => ({ ...f, answer: e.target.value }))}>{['A', 'B', 'C', 'D'].map((key) => <option key={key} value={key}>Correct: {key}</option>)}</select>
+                            <button className="btn-primary" disabled={savingQuestion}>{savingQuestion ? 'Saving...' : 'Save'}</button>
+                            <button type="button" className="btn-outline" onClick={() => setEditingId('')}>Cancel</button>
+                          </div>
+                        </form>
+                      ) : (
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="text-xs font-semibold text-slate-900">
@@ -232,13 +282,16 @@ export default function PaperEditorPage() {
                             ))}
                           </div>
                         </div>
-                        <button
-                          className="btn-outline text-red-600"
+                        <div className="flex gap-1.5">
+                        <button title="Edit this saved question and its answer choices." className="btn-outline" onClick={() => beginEditQuestion(q)}>Edit</button>
+                        <button title="Permanently remove this question from the saved paper." className="btn-outline text-red-600"
                           onClick={() => handleDeleteQuestion(q.id)}
                         >
                           Remove
                         </button>
+                        </div>
                       </div>
+                      )}
                     </div>
                   ))}
                   {!questions.length && (

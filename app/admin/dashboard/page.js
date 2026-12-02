@@ -19,14 +19,23 @@ function formatDate(value) {
 
 export default function AdminDashboardPage() {
   const [assessments, setAssessments] = useState([]);
+  const [papers, setPapers] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [message, setMessage] = useState('');
   const [tab, setTab] = useState('sessions');
   const [loadingNotifications, setLoadingNotifications] = useState(false);
   const [notificationsLoaded, setNotificationsLoaded] = useState(false);
   const [removingNotificationId, setRemovingNotificationId] = useState('');
+  const [user, setUser] = useState(null);
+  const [profileForm, setProfileForm] = useState({ name: '', organization: '', currentPassword: '', newPassword: '' });
+  const [savingProfile, setSavingProfile] = useState(false);
 
   useEffect(() => {
+    api.get('/api/auth/me').then((response) => {
+      setUser(response.data.user);
+      setProfileForm((form) => ({ ...form, name: response.data.user.name || '', organization: response.data.user.organization || '' }));
+      localStorage.setItem('adminUser', JSON.stringify(response.data.user));
+    }).catch(() => {});
     const loadAssessments = async () => {
       try {
         const response = await api.get('/api/assessments');
@@ -38,7 +47,31 @@ export default function AdminDashboardPage() {
     };
 
     loadAssessments();
+    api.get('/api/papers').then((response) => setPapers(response.data.papers || [])).catch(() => setPapers([]));
   }, []);
+
+  const saveProfile = async (event) => {
+    event.preventDefault();
+    setSavingProfile(true);
+    try {
+      const response = await api.put('/api/auth/me', profileForm);
+      setUser(response.data.user);
+      localStorage.setItem('adminUser', JSON.stringify(response.data.user));
+      setProfileForm((form) => ({ ...form, currentPassword: '', newPassword: '' }));
+      setMessage('Profile updated.');
+    } catch (error) { setMessage(error.response?.data?.error || 'Unable to update profile.'); }
+    finally { setSavingProfile(false); }
+  };
+
+  const deleteSession = async (assessment) => {
+    const password = window.prompt(`Enter your password to delete "${assessment.name}".`);
+    if (!password) return;
+    try {
+      await api.delete(`/api/assessments/${assessment.sessionId}`, { data: { password } });
+      setAssessments((list) => list.filter((item) => item.sessionId !== assessment.sessionId));
+      setMessage('Session deleted.');
+    } catch (error) { setMessage(error.response?.data?.error || 'Unable to delete session.'); }
+  };
 
   useEffect(() => {
     if (tab !== 'notifications' || notificationsLoaded || loadingNotifications) {
@@ -116,8 +149,10 @@ export default function AdminDashboardPage() {
                 <div className="panel-tabs">
                   {[
                     ['sessions', 'Sessions'],
+                    ['papers', `Question Papers (${papers.length})`],
                     ['notifications', `Notifications (${notifications.length})`],
-                    ['actions', 'Actions']
+                    ['actions', 'Actions'],
+                    ['profile', 'My Profile']
                   ].map(([key, label]) => (
                     <button
                       key={key}
@@ -136,7 +171,7 @@ export default function AdminDashboardPage() {
                     <div key={assessment.sessionId} className="table-shell p-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate font-semibold text-slate-900">{assessment.name}</p>
+                          <Link title="Open assessment results and reporting." href={`/admin/previous/${assessment.sessionId}`} className="truncate font-semibold text-slate-900 hover:text-blue-700">{assessment.name}</Link>
                           <p className="text-compact text-slate-500">{assessment.sessionId}</p>
                         </div>
                         <span className={assessment.status === 'live' ? 'badge-orange' : assessment.status === 'waiting_room' ? 'badge-blue' : 'badge-slate'}>
@@ -157,6 +192,7 @@ export default function AdminDashboardPage() {
                           <p className="mt-1 text-compact font-semibold text-slate-900">{assessment.createdBy || '-'}</p>
                         </div>
                       </div>
+                      <div className="mt-2 flex justify-end"><button title="Delete this session and its assessment data." className="btn-outline text-red-600" onClick={() => deleteSession(assessment)}>Delete session</button></div>
                     </div>
                   ))}
                   {!recentSessions.length && <div className="table-shell p-3 text-xs text-slate-500">No sessions yet.</div>}
@@ -193,6 +229,19 @@ export default function AdminDashboardPage() {
                 </div>
               )}
 
+              {tab === 'papers' && (
+                <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  {papers.map((paper) => (
+                    <div key={paper.paperId} className="table-shell p-3">
+                      <Link title="Open this saved paper to edit questions, settings or launch an assessment." href={`/admin/library/${paper.paperId}`} className="font-semibold text-slate-900 hover:text-blue-700">{paper.title}</Link>
+                      <p className="mt-1 text-compact text-slate-500">{paper.subject || 'General'} · {paper.questionCount || 0} questions</p>
+                      <p className="mt-2 text-xs text-slate-500">Updated {formatDate(paper.updatedAt || paper.createdAt)}</p>
+                    </div>
+                  ))}
+                  {!papers.length && <div className="table-shell p-3 text-xs text-slate-500">No saved papers. <Link className="text-blue-700 underline" href="/admin/library">Create a paper</Link></div>}
+                </div>
+              )}
+
               {tab === 'actions' && (
                 <div className="mt-3 grid gap-2 sm:grid-cols-3">
                   <Link href="/admin/create" className="table-shell p-3 transition hover:-translate-y-0.5">
@@ -208,6 +257,20 @@ export default function AdminDashboardPage() {
                     <p className="mt-1 text-compact text-slate-600">Open previous assessments.</p>
                   </Link>
                 </div>
+              )}
+
+              {tab === 'profile' && (
+                <form onSubmit={saveProfile} className="mt-3 max-w-2xl space-y-3">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <label className="label">Full name<input className="input mt-1" value={profileForm.name} onChange={(e) => setProfileForm((f) => ({ ...f, name: e.target.value }))} required /></label>
+                    <label className="label">Organization<input className="input mt-1" value={profileForm.organization} onChange={(e) => setProfileForm((f) => ({ ...f, organization: e.target.value }))} /></label>
+                    <label className="label">Username<input className="input mt-1" value={user?.username || ''} readOnly /></label>
+                    <label className="label">Email<input className="input mt-1" value={user?.email || ''} readOnly /></label>
+                  </div>
+                  <p className="text-xs text-slate-500">Signed in as {user?.name || user?.username || 'examiner'}. Passwords are never displayed; leave password fields empty to keep your current password.</p>
+                  <div className="grid gap-2 sm:grid-cols-2"><input className="input" type="password" autoComplete="current-password" placeholder="Current password (to change password)" value={profileForm.currentPassword} onChange={(e) => setProfileForm((f) => ({ ...f, currentPassword: e.target.value }))} /><input className="input" type="password" autoComplete="new-password" minLength={8} placeholder="New password (8+ characters)" value={profileForm.newPassword} onChange={(e) => setProfileForm((f) => ({ ...f, newPassword: e.target.value }))} /></div>
+                  <button className="btn-primary" disabled={savingProfile}>{savingProfile ? 'Saving...' : 'Save profile'}</button>
+                </form>
               )}
             </div>
           </section>
