@@ -162,12 +162,16 @@ export default function PaperLibraryPage() {
             <div className="card-strong">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="badge-blue">Question Paper Studio</div>
-                  <h1 className="section-title mt-1">Reusable Paper Library</h1>
+                  <div className="badge-blue">Assessment Studio</div>
+                  <h1 className="section-title mt-1">Build, reuse and launch assessments</h1>
+                  <p className="mt-1 max-w-2xl text-compact text-slate-600">Create a reusable question paper or build a one-time assessment. Both workflows are available from this studio.</p>
                 </div>
-                <button className="btn-primary" onClick={() => setShowCreate((v) => !v)}>
-                  {showCreate ? 'Close Form' : '+ New Question Paper'}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button title="Create a reusable question paper that can be edited and launched again." className="btn-outline" onClick={() => setShowCreate((v) => !v)}>
+                    {showCreate ? 'Close Paper Form' : '+ New Question Paper'}
+                  </button>
+                  <Link title="Open the guided builder for a new standalone assessment session." href="/admin/create" className="btn-primary">Build Live Assessment</Link>
+                </div>
               </div>
 
               {showCreate && (

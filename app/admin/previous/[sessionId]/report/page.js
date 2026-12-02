@@ -50,6 +50,8 @@ export default function PdfReportStudioPage() {
   const [includeHeader, setIncludeHeader] = useState(true);
   const [includeSummaryStats, setIncludeSummaryStats] = useState(true);
   const [includePageNumbers, setIncludePageNumbers] = useState(true);
+  const [includeAssessmentDate, setIncludeAssessmentDate] = useState(true);
+  const [includeQuestionAnalysis, setIncludeQuestionAnalysis] = useState(true);
   const [selectedColumns, setSelectedColumns] = useState(ALL_COLUMNS.map((c) => c.key));
   const [excludedStudentIds, setExcludedStudentIds] = useState([]);
   const [customRows, setCustomRows] = useState([]);
@@ -149,6 +151,8 @@ export default function PdfReportStudioPage() {
     includeHeader,
     includeSummaryStats,
     includePageNumbers,
+    includeAssessmentDate,
+    includeQuestionAnalysis,
     columns: selectedColumns,
     excludedStudentIds,
     customRows,
@@ -290,6 +294,14 @@ export default function PdfReportStudioPage() {
                       <input type="checkbox" checked={includePageNumbers} onChange={(e) => setIncludePageNumbers(e.target.checked)} />
                       <span>Include Page Numbers</span>
                     </label>
+                    <label className="flex cursor-pointer items-center gap-2">
+                      <input type="checkbox" checked={includeAssessmentDate} onChange={(e) => setIncludeAssessmentDate(e.target.checked)} />
+                      <span>Include Assessment Date</span>
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-2">
+                      <input type="checkbox" checked={includeQuestionAnalysis} onChange={(e) => setIncludeQuestionAnalysis(e.target.checked)} />
+                      <span>Include Question by Question Analysis</span>
+                    </label>
                   </div>
                 </div>
 
@@ -369,6 +381,7 @@ export default function PdfReportStudioPage() {
 
                     <h3 className="text-base font-bold text-slate-900">{title || 'Assessment Results'}</h3>
                     {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
+                    {includeAssessmentDate && <p className="mt-1 text-xs text-slate-500">Assessment date: {assessment?.createdAt ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'long' }).format(new Date(assessment.createdAt)) : '—'}</p>}
 
                     {includeSummaryStats && (
                       <p className="mt-1 text-xs text-slate-600">
@@ -433,6 +446,15 @@ export default function PdfReportStudioPage() {
                         </tbody>
                       </table>
                     </div>
+
+                    {includeQuestionAnalysis && questions.length > 0 && (
+                      <div className="mt-4 rounded-xl border border-slate-200 p-3">
+                        <h4 className="font-bold text-slate-800">Question by Question Analysis</h4>
+                        <ol className="mt-2 space-y-1 text-xs text-slate-600">
+                          {questions.map((question, index) => <li key={question.id || index} className="border-t border-slate-100 py-1"><span className="mr-2 font-semibold">Q{index + 1}</span>{String(question.question || '').replace(/\s+/g, ' ').trim()}</li>)}
+                        </ol>
+                      </div>
+                    )}
 
                     {includePageNumbers && (
                       <p className="mt-4 text-center text-[10px] text-slate-400">

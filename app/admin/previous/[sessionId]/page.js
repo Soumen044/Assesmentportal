@@ -2,22 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Bar } from 'react-chartjs-2';
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend
-} from 'chart.js';
 import AdminNav from '../../../../components/AdminNav';
 import AdminPageGuard from '../../../../components/AdminPageGuard';
 import MathText from '../../../../components/MathText';
 import api from '../../../../lib/api';
-
-ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
 function formatDateTime(value) {
   if (!value) {
@@ -155,18 +143,10 @@ export default function PreviousAssessmentDetailPage() {
     });
     return list;
   }, [students, searchQuery, sortBy]);
-  const violationChartHeight = useMemo(() => Math.max(280, students.length * 34), [students.length]);
-  const violationChart = useMemo(() => ({
-    labels: students.map((student) => student.name || student.studentId),
-    datasets: [
-      {
-        label: 'Violations',
-        data: students.map((student) => student.violationCount || 0),
-        backgroundColor: '#ff8a2a',
-        borderRadius: 8
-      }
-    ]
-  }), [students]);
+  const maxViolations = useMemo(
+    () => Math.max(1, ...students.map((student) => Number(student.violationCount || 0))),
+    [students]
+  );
 
   const handleExport = async () => {
     if (!sessionId) {
@@ -306,17 +286,8 @@ export default function PreviousAssessmentDetailPage() {
                   <button title="Reload participants, scores and item analysis from the server." className="btn-outline" onClick={() => loadOverview(true)} disabled={refreshing || loading}>
                     {refreshing ? 'Refreshing...' : 'Refresh'}
                   </button>
-                  <button title="Preview the results screen with rankings and participant performance." className="btn-outline" onClick={() => setShowResultPreview(true)} disabled={loading || !assessment}>
-                    Preview Result
-                  </button>
-                  <button title="Open a PDF preview using the default NSIC report layout." className="btn-outline" onClick={handlePreviewPdf} disabled={previewingPdf || loading}>
-                    {previewingPdf ? 'Loading PDF...' : 'Preview PDF'}
-                  </button>
-                  <button title="Choose report columns, orientation, summary fields and included students, then preview or export." className="btn-outline" onClick={() => router.push(`/admin/previous/${sessionId}/report`)} disabled={loading}>
-                    Customize PDF Report
-                  </button>
-                  <button title="Download the standard branded PDF results report." className="btn-outline" onClick={handleExportPdf} disabled={downloadingPdfId === sessionId || loading}>
-                    {downloadingPdfId === sessionId ? 'Exporting...' : 'Export PDF'}
+                  <button title="Open the combined results preview, PDF preview, report customization and PDF export workspace." className="btn-primary" onClick={() => router.push(`/admin/previous/${sessionId}/report`)} disabled={loading}>
+                    Report Studio · Preview & Export
                   </button>
                   <button title="Download participant results and question responses as CSV." className="btn-primary" onClick={handleExport} disabled={downloadingId === sessionId || loading}>
                     {downloadingId === sessionId ? 'Exporting...' : 'Export CSV'}
@@ -329,7 +300,7 @@ export default function PreviousAssessmentDetailPage() {
             </div>
 
             <div className="card">
-              <div className="panel-tabs">
+              <div className="panel-tabs flex w-full flex-wrap gap-2">
                 {[
                   ['summary', 'Summary'],
                   ['analysis', `Item Analysis (${itemAnalysis.length})`],
@@ -338,7 +309,7 @@ export default function PreviousAssessmentDetailPage() {
                 ].map(([key, label]) => (
                   <button
                     key={key}
-                    className={`tab-chip ${tab === key ? 'tab-chip-active' : ''}`}
+                    className={`tab-chip min-h-12 flex-1 px-4 py-3 text-sm font-bold sm:min-w-[150px] ${tab === key ? 'border-blue-950 bg-blue-950 text-white shadow-lg shadow-blue-950/20' : 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-blue-100 hover:text-blue-950'}`}
                     onClick={() => setTab(key)}
                   >
                     {label}
@@ -382,20 +353,19 @@ export default function PreviousAssessmentDetailPage() {
                       </div>
                       <div className="mt-3 compact-scroll">
                         {students.length ? (
-                          <div style={{ minWidth: '100%', height: `${violationChartHeight}px` }}>
-                            <Bar
-                              data={violationChart}
-                              options={{
-                                indexAxis: 'y',
-                                maintainAspectRatio: false,
-                                responsive: true,
-                                plugins: { legend: { display: false } },
-                                scales: {
-                                  x: { ticks: { precision: 0 } },
-                                  y: { ticks: { autoSkip: false } }
-                                }
-                              }}
-                            />
+                          <div className="min-w-[320px] space-y-2">
+                            {students.map((student) => {
+                              const value = Number(student.violationCount || 0);
+                              return (
+                                <div key={student.studentId} className="grid grid-cols-[minmax(90px,1fr)_3fr_36px] items-center gap-2 text-xs">
+                                  <span className="truncate text-slate-600" title={student.name || student.studentId}>{student.name || student.studentId}</span>
+                                  <div className="h-2.5 overflow-hidden rounded-full bg-slate-100" role="meter" aria-label={`${value} violations for ${student.name || student.studentId}`} aria-valuemin={0} aria-valuemax={maxViolations} aria-valuenow={value}>
+                                    <div className="h-full rounded-full bg-orange-500" style={{ width: `${(value / maxViolations) * 100}%` }} />
+                                  </div>
+                                  <span className="text-right font-semibold text-slate-700">{value}</span>
+                                </div>
+                              );
+                            })}
                           </div>
                         ) : (
                           <p className="text-xs text-slate-500">No result data yet.</p>

@@ -29,6 +29,7 @@ export default function AdminDashboardPage() {
   const [user, setUser] = useState(null);
   const [profileForm, setProfileForm] = useState({ name: '', organization: '', currentPassword: '', newPassword: '' });
   const [savingProfile, setSavingProfile] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
 
   useEffect(() => {
     api.get('/api/auth/me').then((response) => {
@@ -59,6 +60,7 @@ export default function AdminDashboardPage() {
       localStorage.setItem('adminUser', JSON.stringify(response.data.user));
       setProfileForm((form) => ({ ...form, currentPassword: '', newPassword: '' }));
       setMessage('Profile updated.');
+      setEditingProfile(false);
     } catch (error) { setMessage(error.response?.data?.error || 'Unable to update profile.'); }
     finally { setSavingProfile(false); }
   };
@@ -146,7 +148,7 @@ export default function AdminDashboardPage() {
 
             <div className="card">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="panel-tabs">
+                <div className="panel-tabs flex w-full flex-wrap gap-2">
                   {[
                     ['sessions', 'Sessions'],
                     ['papers', `Question Papers (${papers.length})`],
@@ -156,7 +158,7 @@ export default function AdminDashboardPage() {
                   ].map(([key, label]) => (
                     <button
                       key={key}
-                      className={`tab-chip ${tab === key ? 'tab-chip-active' : ''}`}
+                      className={`tab-chip min-h-12 flex-1 px-4 py-3 text-sm font-bold sm:min-w-[150px] ${tab === key ? 'border-blue-900 bg-blue-950 text-white shadow-lg shadow-blue-950/20' : 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-blue-100 hover:text-blue-950'}`}
                       onClick={() => setTab(key)}
                     >
                       {label}
@@ -260,7 +262,15 @@ export default function AdminDashboardPage() {
               )}
 
               {tab === 'profile' && (
-                <form onSubmit={saveProfile} className="mt-3 max-w-2xl space-y-3">
+                <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="mb-4 flex items-center justify-between gap-3">
+                    <div><p className="font-bold text-slate-900">Account details</p><p className="text-xs text-slate-500">View and manage your examiner profile.</p></div>
+                    {!editingProfile && <button className="btn-primary" onClick={() => setEditingProfile(true)}>Edit profile</button>}
+                  </div>
+                  {!editingProfile ? (
+                    <dl className="grid gap-3 sm:grid-cols-2"><div><dt className="section-kicker">Full name</dt><dd className="mt-1 font-semibold text-slate-900">{user?.name || '—'}</dd></div><div><dt className="section-kicker">Organization</dt><dd className="mt-1 font-semibold text-slate-900">{user?.organization || '—'}</dd></div><div><dt className="section-kicker">Username</dt><dd className="mt-1 font-semibold text-slate-900">{user?.username || '—'}</dd></div><div><dt className="section-kicker">Email</dt><dd className="mt-1 font-semibold text-slate-900">{user?.email || '—'}</dd></div><div><dt className="section-kicker">Role</dt><dd className="mt-1 font-semibold capitalize text-slate-900">{user?.role || 'examiner'}</dd></div><div><dt className="section-kicker">Password</dt><dd className="mt-1 font-semibold text-slate-700">Hidden for your security</dd></div></dl>
+                  ) : (
+                <form onSubmit={saveProfile} className="max-w-2xl space-y-3">
                   <div className="grid gap-2 sm:grid-cols-2">
                     <label className="label">Full name<input className="input mt-1" value={profileForm.name} onChange={(e) => setProfileForm((f) => ({ ...f, name: e.target.value }))} required /></label>
                     <label className="label">Organization<input className="input mt-1" value={profileForm.organization} onChange={(e) => setProfileForm((f) => ({ ...f, organization: e.target.value }))} /></label>
@@ -269,8 +279,10 @@ export default function AdminDashboardPage() {
                   </div>
                   <p className="text-xs text-slate-500">Signed in as {user?.name || user?.username || 'examiner'}. Passwords are never displayed; leave password fields empty to keep your current password.</p>
                   <div className="grid gap-2 sm:grid-cols-2"><input className="input" type="password" autoComplete="current-password" placeholder="Current password (to change password)" value={profileForm.currentPassword} onChange={(e) => setProfileForm((f) => ({ ...f, currentPassword: e.target.value }))} /><input className="input" type="password" autoComplete="new-password" minLength={8} placeholder="New password (8+ characters)" value={profileForm.newPassword} onChange={(e) => setProfileForm((f) => ({ ...f, newPassword: e.target.value }))} /></div>
-                  <button className="btn-primary" disabled={savingProfile}>{savingProfile ? 'Saving...' : 'Save profile'}</button>
+                  <div className="flex gap-2"><button className="btn-primary" disabled={savingProfile}>{savingProfile ? 'Saving...' : 'Save profile'}</button><button type="button" className="btn-outline" onClick={() => { setEditingProfile(false); setProfileForm((f) => ({ ...f, currentPassword: '', newPassword: '' })); }}>Cancel</button></div>
                 </form>
+                  )}
+                </div>
               )}
             </div>
           </section>

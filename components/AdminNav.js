@@ -6,8 +6,7 @@ import { clearAdminSession } from '../lib/adminSession';
 
 const links = [
   { href: '/admin/dashboard', label: 'Dashboard' },
-  { href: '/admin/library', label: 'Paper Library' },
-  { href: '/admin/create', label: 'Create Assessment' },
+  { href: '/admin/library', label: 'Assessment Studio' },
   { href: '/admin/live', label: 'Live Assessments' },
   { href: '/admin/previous', label: 'Previous Assessments' }
 ];
@@ -43,10 +42,10 @@ export default function AdminNav() {
           <Link
             key={link.href}
             href={link.href}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-              pathname === link.href
-                ? 'bg-[rgba(29,114,255,0.12)] text-blue-700'
-                : 'bg-white/70 text-slate-600 hover:bg-[rgba(255,138,42,0.1)] hover:text-slate-900'
+            className={`rounded-full px-3.5 py-2 text-xs font-bold transition ${
+              pathname === link.href || (link.href === '/admin/library' && pathname === '/admin/create')
+                ? 'bg-blue-950 text-white shadow-md shadow-blue-950/20'
+                : 'bg-white/80 text-slate-700 hover:bg-blue-100 hover:text-blue-950'
             }`}
           >
             {link.label}
