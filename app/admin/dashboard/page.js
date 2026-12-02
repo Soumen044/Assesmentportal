@@ -75,14 +75,26 @@ export default function AdminDashboardPage() {
     finally { setSavingProfile(false); }
   };
 
-  const beginProfileEdit = () => {
-    setProfileForm({
-      name: user?.name || '',
-      organization: user?.organization || '',
-      currentPassword: '',
-      newPassword: ''
-    });
-    setEditingProfile(true);
+  const beginProfileEdit = async () => {
+    setProfileLoading(true);
+    let account = user;
+    try {
+      const response = await api.get('/api/auth/me');
+      account = response.data.user;
+      setUser(account);
+      localStorage.setItem('adminUser', JSON.stringify(account));
+    } catch {
+      // Use the currently displayed profile if a refresh is temporarily unavailable.
+    } finally {
+      setProfileForm({
+        name: account?.name || account?.username || '',
+        organization: account?.organization || '',
+        currentPassword: '',
+        newPassword: ''
+      });
+      setProfileLoading(false);
+      setEditingProfile(true);
+    }
   };
 
   const deleteSession = async (assessment) => {
@@ -291,11 +303,17 @@ export default function AdminDashboardPage() {
                     <dl className="grid gap-3 sm:grid-cols-2"><div><dt className="section-kicker">Full name</dt><dd className="mt-1 font-semibold text-slate-900">{user?.name || '—'}</dd></div><div><dt className="section-kicker">Organization</dt><dd className="mt-1 font-semibold text-slate-900">{user?.organization || '—'}</dd></div><div><dt className="section-kicker">Username</dt><dd className="mt-1 font-semibold text-slate-900">{user?.username || '—'}</dd></div><div><dt className="section-kicker">Email</dt><dd className="mt-1 font-semibold text-slate-900">{user?.email || '—'}</dd></div><div><dt className="section-kicker">Role</dt><dd className="mt-1 font-semibold capitalize text-slate-900">{user?.role || 'examiner'}</dd></div><div><dt className="section-kicker">Password</dt><dd className="mt-1 font-semibold text-slate-700">Hidden for your security</dd></div></dl>
                   ) : (
                 <form onSubmit={saveProfile} className="max-w-2xl space-y-3">
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <label className="label">Full name<input className="input mt-1" value={profileForm.name} onChange={(e) => setProfileForm((f) => ({ ...f, name: e.target.value }))} required /></label>
-                    <label className="label">Organization<input className="input mt-1" value={profileForm.organization} onChange={(e) => setProfileForm((f) => ({ ...f, organization: e.target.value }))} /></label>
-                    <label className="label">Username<input className="input mt-1" value={user?.username || ''} readOnly /></label>
-                    <label className="label">Email<input className="input mt-1" value={user?.email || ''} readOnly /></label>
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                    <table className="w-full min-w-[440px] text-left text-sm">
+                      <thead className="bg-slate-100 text-xs uppercase tracking-wide text-slate-600"><tr><th className="px-3 py-2">Account field</th><th className="px-3 py-2">Value</th></tr></thead>
+                      <tbody className="divide-y divide-slate-100">
+                        <tr><th className="w-40 px-3 py-2 text-xs font-semibold text-slate-700">Full name</th><td className="px-3 py-2"><input className="input" value={profileForm.name} onChange={(e) => setProfileForm((f) => ({ ...f, name: e.target.value }))} required maxLength={100} /></td></tr>
+                        <tr><th className="px-3 py-2 text-xs font-semibold text-slate-700">Organization</th><td className="px-3 py-2"><input className="input" value={profileForm.organization} onChange={(e) => setProfileForm((f) => ({ ...f, organization: e.target.value }))} maxLength={120} /></td></tr>
+                        <tr><th className="px-3 py-2 text-xs font-semibold text-slate-700">Username</th><td className="px-3 py-2 text-slate-600">{user?.username || '—'} <span className="text-xs text-slate-400">(account ID)</span></td></tr>
+                        <tr><th className="px-3 py-2 text-xs font-semibold text-slate-700">Email</th><td className="px-3 py-2 text-slate-600">{user?.email || '—'} <span className="text-xs text-slate-400">(verified sign-in address)</span></td></tr>
+                        <tr><th className="px-3 py-2 text-xs font-semibold text-slate-700">Role</th><td className="px-3 py-2 capitalize text-slate-600">{user?.role || 'examiner'}</td></tr>
+                      </tbody>
+                    </table>
                   </div>
                   <p className="text-xs text-slate-500">Signed in as {user?.name || user?.username || 'examiner'}. Passwords are never displayed; leave password fields empty to keep your current password.</p>
                   <div className="grid gap-2 sm:grid-cols-2"><input className="input" type="password" autoComplete="current-password" placeholder="Current password (to change password)" value={profileForm.currentPassword} onChange={(e) => setProfileForm((f) => ({ ...f, currentPassword: e.target.value }))} /><input className="input" type="password" autoComplete="new-password" minLength={8} placeholder="New password (8+ characters)" value={profileForm.newPassword} onChange={(e) => setProfileForm((f) => ({ ...f, newPassword: e.target.value }))} /></div>
